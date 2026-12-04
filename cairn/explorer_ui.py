@@ -20,7 +20,6 @@
 #
 # SPDX-License-Identifier: MIT
 
-
 HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -521,6 +520,14 @@ HTML = r"""<!DOCTYPE html>
   #toast.visible { opacity: 1; }
   #toast.error { border-color: var(--danger); color: var(--danger); }
 
+  /* ── Version badge (graph overlay, bottom-right) ── */
+  #version-badge {
+    position: absolute; bottom: 12px; right: var(--overlay-gutter);
+    font-size: 11px; letter-spacing: .08em;
+    color: var(--text-dim); opacity: .6;
+    pointer-events: none; user-select: none; z-index: 10;
+  }
+
   /* scrollbar */
   ::-webkit-scrollbar { width: 5px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -574,6 +581,16 @@ HTML = r"""<!DOCTYPE html>
   #family-report-body blockquote { border-left: 3px solid var(--border); padding-left: 10px; color: var(--text-dim); margin: 8px 0; }
 
   /* ── Analytics ── */
+  .analytics-tabs {
+    display: flex; gap: 0; margin-bottom: 20px; border-bottom: 1px solid var(--border);
+  }
+  .analytics-tab {
+    padding: 8px 20px; font: 600 11px/1 inherit; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--text-dim); background: none; border: none;
+    border-bottom: 2px solid transparent; cursor: pointer; transition: all .15s;
+  }
+  .analytics-tab:hover { color: var(--text); }
+  .analytics-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
   .analytics-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -647,6 +664,134 @@ HTML = r"""<!DOCTYPE html>
       scrollbar-width: thin;
     }
   }
+
+  /* ── Filter panel (corpus table) ── */
+  .filter-panel {
+    display: flex; flex-direction: column; gap: 5px;
+    margin-bottom: 10px; padding: 6px 10px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .filter-panel-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #chip-row:empty { display: none; }
+  /* ── Query input: highlight backdrop + autocomplete ── */
+  #corpus-q-wrap {
+    position: relative; flex: 1; min-width: 180px;
+  }
+  #corpus-q-main {
+    width: 100%; box-sizing: border-box;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: transparent; caret-color: #e8ecff;
+    padding: 5px 10px; border-radius: 4px;
+    font-family: inherit; font-size: 11px; outline: none;
+    position: relative; z-index: 2;
+  }
+  #corpus-q-main:focus { border-color: var(--accent); }
+  #corpus-q-main::placeholder { color: var(--text-dim); }
+  #corpus-q-hl {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    padding: 5px 10px; border-radius: 4px;
+    font-family: inherit; font-size: 11px; line-height: normal;
+    white-space: pre; overflow: hidden; pointer-events: none;
+    z-index: 1; display: flex; align-items: center;
+  }
+  .qs-key     { color: var(--accent); }
+  .qs-tag-key { color: #e0a040; }
+  .qs-det-key { color: #e06060; }
+  .qs-fam-key { color: #60c080; }
+  .qs-rule-val { color: #9ec8f0; }
+  .qs-tag-val  { color: #f0d090; }
+  .qs-det-val  { color: #f09090; }
+  .qs-fam-val  { color: #90e0a0; }
+  .qs-bare     { color: #e8ecff; }
+  #corpus-q-ac {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 100;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.55); margin-top: 2px;
+    max-height: 180px; overflow-y: auto;
+  }
+  .ac-item {
+    padding: 3px 10px; font-size: 11px; cursor: pointer; white-space: nowrap;
+  }
+  .ac-item:hover, .ac-item.ac-active { background: var(--surface2); }
+  .det-btn {
+    padding: 2px 10px; border-radius: 3px; cursor: pointer;
+    font-family: inherit; font-size: 10px; letter-spacing: .05em;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--text-dim);
+    transition: all .15s;
+  }
+  .det-btn:hover { border-color: var(--accent); color: var(--text); }
+  .det-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,.12); }
+  .filter-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 10px; font-size: 10px;
+    background: rgba(79,142,247,.12); border: 1px solid var(--accent); color: var(--accent);
+  }
+  .filter-chip button {
+    background: none; border: none; color: var(--accent); cursor: pointer;
+    font-size: 11px; padding: 0 2px; line-height: 1;
+  }
+  .filter-dropdown-wrap { position: relative; }
+  .filter-dropdown {
+    position: absolute; top: 100%; left: 0; z-index: 50; margin-top: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 5px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.5); min-width: 220px; max-height: 320px;
+    overflow-y: auto; padding: 0 0 4px;
+  }
+  .dd-top-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 10px 4px; border-bottom: 1px solid var(--border);
+    font-size: 10px; color: var(--text-dim);
+  }
+  .dd-clear-link {
+    color: var(--accent); cursor: pointer; font-size: 10px;
+  }
+  .dd-clear-link:hover { text-decoration: underline; }
+  .dd-group-header {
+    padding: 6px 12px 2px; font-size: 10px; letter-spacing: .08em;
+    color: var(--accent); font-weight: 600;
+    border-bottom: 1px solid var(--border); margin-top: 4px;
+  }
+  .dd-group-header:first-child { margin-top: 0; }
+  .dd-item {
+    padding: 4px 12px; cursor: pointer; font-size: 11px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .dd-item:hover { background: var(--surface2); }
+  .dd-item input[type=checkbox] { accent-color: var(--accent); cursor: pointer; }
+  .dd-badge {
+    margin-left: auto; font-size: 9px; padding: 1px 5px;
+    border-radius: 8px; background: var(--surface2); color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  /* Row expansion */
+  .row-expand {
+    background: var(--surface);
+    padding: 14px 20px;
+  }
+  .expand-header-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .expand-section { margin-top: 10px; }
+  .expand-section-label {
+    font-size: 10px; letter-spacing: .1em; color: var(--text-dim);
+    text-transform: uppercase; margin-bottom: 4px;
+    border-bottom: 1px solid var(--border); padding-bottom: 3px;
+  }
+  .expand-actions {
+    display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+  }
+  .expand-btn {
+    padding: 4px 12px; border-radius: 4px; cursor: pointer;
+    font-family: inherit; font-size: 11px; letter-spacing: .05em;
+    border: 1px solid var(--border); background: var(--surface2); color: var(--text);
+    text-decoration: none; transition: border-color .15s;
+  }
+  .expand-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .scan-text-pre {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 8px; font-size: 10px; max-height: 200px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all; margin-top: 6px; line-height: 1.5;
+  }
 </style>
 </head>
 <body>
@@ -668,7 +813,7 @@ HTML = r"""<!DOCTYPE html>
           <span class="orb-glow" id="demo-orb-glow"></span>
         </span>
         <span class="orb-wrap">
-          <button class="orb-btn" id="btn-table" title="Data table"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0.5" y="0.5" width="13" height="13" rx="1.5" stroke="#4ff7b6" stroke-opacity="0.5"/><line x1="0.5" y1="4.5" x2="13.5" y2="4.5" stroke="#4ff7b6" stroke-opacity="0.4"/><line x1="0.5" y1="8.5" x2="13.5" y2="8.5" stroke="#4ff7b6" stroke-opacity="0.3"/><line x1="4.5" y1="4.5" x2="4.5" y2="13.5" stroke="#4ff7b6" stroke-opacity="0.3"/></svg></button>
+          <button class="orb-btn" id="btn-table" title="Table view"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" opacity="0.55"><rect x="0.5" y="0.5" width="13" height="13" rx="1" stroke="#4ff7b6" stroke-width="1" fill="none"/><line x1="0.5" y1="4.5" x2="13.5" y2="4.5" stroke="#4ff7b6" stroke-width="1"/><line x1="0.5" y1="8.5" x2="13.5" y2="8.5" stroke="#4ff7b6" stroke-width="0.75" stroke-opacity="0.6"/><line x1="5.5" y1="4.5" x2="5.5" y2="13.5" stroke="#4ff7b6" stroke-width="0.75" stroke-opacity="0.6"/></svg></button>
           <span class="orb-glow" id="table-orb-glow"></span>
         </span>
       </div>
@@ -797,8 +942,17 @@ HTML = r"""<!DOCTYPE html>
       <span id="node-count" style="color:var(--text-dim);font-size:11px;"></span>
     </div>
 
+    <div id="version-badge">CAIRN <!-- CAIRN_VERSION --></div>
+
     <div id="corpus-wrap" style="display:none;position:absolute;inset:0;overflow-y:auto;background:var(--bg);padding:16px 20px;z-index:5"></div>
     <div id="analytics-wrap" style="display:none;position:absolute;inset:0;overflow-y:auto;background:var(--bg);padding:24px;z-index:5">
+      <div class="analytics-tabs">
+        <button class="analytics-tab active" data-atab="corpus">Corpus Analytics</button>
+        <button class="analytics-tab" data-atab="frontier">Frontier Progression</button>
+      </div>
+
+      <!-- ── Corpus Analytics tab ── -->
+      <div class="analytics-pane" id="atab-corpus">
         <div class="analytics-grid">
           <div class="chart-card" id="card-funnel">
             <h3>Attribution Funnel</h3>
@@ -849,6 +1003,33 @@ HTML = r"""<!DOCTYPE html>
             <div style="overflow-x:auto"><canvas id="chart-heatmap"></canvas></div>
           </div>
         </div>
+      </div>
+
+      <!-- ── Frontier Progression tab ── -->
+      <div class="analytics-pane" id="atab-frontier" style="display:none">
+        <div class="analytics-grid">
+          <div class="chart-card" style="grid-column:span 2">
+            <h3>Archetype Density Over Time</h3>
+            <div style="font-size:10px;color:var(--text-dim);margin-bottom:8px">Family first-confirmed dates by archetype — concentration shows the frontier hardening</div>
+            <canvas id="chart-density"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Variant Velocity</h3>
+            <div style="font-size:10px;color:var(--text-dim);margin-bottom:8px">Sample count growth per archetype over time</div>
+            <canvas id="chart-velocity"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Provider Diversity</h3>
+            <div style="font-size:10px;color:var(--text-dim);margin-bottom:8px">Provider usage across archetypes</div>
+            <canvas id="chart-provider-diversity"></canvas>
+          </div>
+          <div class="chart-card" style="grid-column:span 2">
+            <h3>A7 Sophistication Ladder</h3>
+            <div style="font-size:10px;color:var(--text-dim);margin-bottom:8px">LLM execution role — generative (content/code) vs directive (autonomous tool dispatch)</div>
+            <div id="a7-ladder"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -965,9 +1146,10 @@ fetch('/api/graph')
     document.getElementById('loading').innerHTML = `<p style="color:var(--danger)">Failed to load graph: ${e}</p>`;
   });
 
-// Prefetch analytics in background (non-blocking)
+// Prefetch analytics in background for orb sparkline (non-blocking)
 fetch('/api/analytics').then(r => r.json()).then(data => {
   analyticsCache = data;
+
 }).catch(() => {});
 
 function processGraph(raw) {
@@ -2153,65 +2335,440 @@ function loadCorpusTable() {
 
 function renderCorpusTable(samples) {
   const el = document.getElementById('corpus-wrap');
+
+  // ── Build top-N tag frequency map from all samples ──
+  const tagFreq = {};
+  samples.forEach(s => (s.tags||[]).forEach(t => { tagFreq[t] = (tagFreq[t]||0) + 1; }));
+  const topTags = Object.entries(tagFreq).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([t])=>t);
+
+  // ── Collect unique rule names from all samples ──
+  const ruleFreq = {};
+  samples.forEach(s => (s.rule_names||[]).forEach(r => { ruleFreq[r] = (ruleFreq[r]||0) + 1; }));
+  const allRules = Object.entries(ruleFreq).sort((a,b)=>{
+    const tierA = a[0].startsWith('T3')?0:a[0].startsWith('T2')?1:2;
+    const tierB = b[0].startsWith('T3')?0:b[0].startsWith('T2')?1:2;
+    return tierA !== tierB ? tierA - tierB : b[1] - a[1];
+  }).map(([r])=>r);
+
+  // ── Filter state ──
+  const filterState = { query: '', detMin: 0, rules: new Set(), tags: new Set(), pageSize: 100, page: 0 };
+
   el.innerHTML = `
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <span style="color:var(--text-dim);font-size:11px" id="corpus-count">${samples.length} samples</span>
-    <input id="corpus-q" type="text" placeholder="Filter SHA256, family, name, rule…"
-      style="background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:3px;font-family:inherit;font-size:11px;width:260px;outline:none">
+  <div class="filter-panel">
+    <div class="filter-panel-row">
+      <div class="filter-dropdown-wrap" id="rules-dd-wrap">
+        <button class="det-btn" id="rules-dd-btn" onclick="toggleCorpusDropdown('rules-dd')">Rules ▾</button>
+        <div class="filter-dropdown" id="rules-dd" style="display:none"></div>
+      </div>
+      <div class="filter-dropdown-wrap" id="tags-dd-wrap">
+        <button class="det-btn" id="tags-dd-btn" onclick="toggleCorpusDropdown('tags-dd')">Tags ▾</button>
+        <div class="filter-dropdown" id="tags-dd" style="display:none"></div>
+      </div>
+      <span style="margin-left:8px;font-size:11px;color:var(--text-dim);letter-spacing:.06em">Det:</span>
+      ${[0,5,10,25,50].map(n=>`<button class="det-btn${n===0?' active':''}" data-det="${n}" onclick="setCorpusDetFilter(${n})">${n===0?'Any':'&gt;'+n}</button>`).join('')}
+      <span style="margin-left:12px;font-size:11px;color:var(--text-dim);letter-spacing:.06em">Rows:</span>
+      ${[50,100,250,500].map(n=>`<button class="det-btn ps-btn${n===100?' active':''}" data-ps="${n}" onclick="setCorpusPageSize(${n})">${n}</button>`).join('')}
+    </div>
+    <div class="filter-panel-row">
+      <div id="corpus-q-wrap">
+        <div id="corpus-q-hl" aria-hidden="true"></div>
+        <input id="corpus-q-main" type="text" placeholder="🔍  rule:…  tag:…  det:>…  family:…" autocomplete="off" spellcheck="false">
+        <div id="corpus-q-ac"></div>
+      </div>
+    </div>
+    <div class="filter-panel-row" id="chip-row" style="flex-wrap:wrap;gap:4px"></div>
   </div>
-  <table style="width:100%;border-collapse:collapse;font-size:11px">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <span style="color:var(--text-dim);font-size:12px" id="corpus-count">${samples.length} samples</span>
+  </div>
+  <table style="width:100%;border-collapse:collapse;font-size:12px">
     <thead>
       <tr style="border-bottom:2px solid var(--border)">
-        <th class="ch" data-col="sha256"    style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">SHA256</th>
-        <th class="ch" data-col="name"      style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal;cursor:pointer">Name</th>
-        <th class="ch" data-col="first_seen"style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">First Seen</th>
-        <th class="ch" data-col="detections"style="text-align:right;padding:4px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">Det</th>
-        <th class="ch" data-col="family"    style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal;cursor:pointer">T3 Family</th>
-        <th style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal">Rules</th>
-        <th style="text-align:left;padding:4px 8px;color:var(--text-dim);font-weight:normal">Tags</th>
+        <th class="ch" data-col="sha256"    style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">SHA256</th>
+        <th class="ch" data-col="name"      style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal;cursor:pointer">Name</th>
+        <th class="ch" data-col="first_seen"style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">First Seen</th>
+        <th class="ch" data-col="detections"style="text-align:right;padding:5px 8px;color:var(--text-dim);font-weight:normal;white-space:nowrap;cursor:pointer">Det</th>
+        <th class="ch" data-col="family"    style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal;cursor:pointer">T3 Family</th>
+        <th style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal">Rules</th>
+        <th style="text-align:left;padding:5px 8px;color:var(--text-dim);font-weight:normal">Tags</th>
       </tr>
     </thead>
     <tbody id="corpus-tbody"></tbody>
-  </table>`;
+  </table>
+  <div id="corpus-pagination" style="display:flex;align-items:center;gap:10px;padding:14px 0;justify-content:center"></div>`;
 
-  let sortCol = 'detections', sortDir = -1, filterQ = '';
+  let sortCol = 'detections', sortDir = -1;
+
+  // Populate Rules dropdown
+  const rulesDd = document.getElementById('rules-dd');
+  const ruleGroups = { T3: [], T2: [], T1: [] };
+  allRules.forEach(r => {
+    if (r.startsWith('T3-')) ruleGroups.T3.push(r);
+    else if (r.startsWith('T2-')) ruleGroups.T2.push(r);
+    else ruleGroups.T1.push(r);
+  });
+  let rulesDdHtml = `<div class="dd-top-row"><span>Rules</span><span class="dd-clear-link" onclick="clearCorpusRules()">Clear</span></div>`;
+  ['T3','T2','T1'].forEach(tier => {
+    if (!ruleGroups[tier].length) return;
+    rulesDdHtml += `<div class="dd-group-header">${tier}</div>`;
+    ruleGroups[tier].forEach(r => {
+      const short = r.replace(/^T[123]-/,'');
+      const cnt = ruleFreq[r] || 0;
+      rulesDdHtml += `<label class="dd-item">
+        <input type="checkbox" id="rcb-${esc(r)}" onchange="toggleCorpusRule('${esc(r)}',this)">
+        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(short)}</span>
+        <span class="dd-badge">${cnt}</span>
+      </label>`;
+    });
+  });
+  rulesDd.innerHTML = rulesDdHtml;
+
+  // Populate Tags dropdown
+  const tagsDd = document.getElementById('tags-dd');
+  let tagsDdHtml = `<div class="dd-top-row"><span>Top tags</span><span class="dd-clear-link" onclick="clearCorpusTags()">Clear</span></div>`;
+  topTags.forEach(t => {
+    const cnt = tagFreq[t] || 0;
+    tagsDdHtml += `<label class="dd-item">
+      <input type="checkbox" id="tcb-${esc(t)}" onchange="toggleCorpusTag('${esc(t)}',this)">
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis">${esc(t)}</span>
+      <span class="dd-badge">${cnt}</span>
+    </label>`;
+  });
+  tagsDd.innerHTML = tagsDdHtml;
+
+  // ── Chip renderer ──
+  function renderChips() {
+    const row = document.getElementById('chip-row');
+    if (!row) return;
+    let html = '';
+    // det chip
+    if (filterState.detMin > 0)
+      html += `<span class="filter-chip">det:&gt;${filterState.detMin}<button onclick="setCorpusDetFilter(0)" title="Remove">×</button></span>`;
+    // rule chips
+    filterState.rules.forEach(r => {
+      html += `<span class="filter-chip">rule:${esc(r.replace(/^T[123]-/,''))}<button onclick="removeCorpusRule('${esc(r)}')" title="Remove">×</button></span>`;
+    });
+    // tag chips
+    filterState.tags.forEach(t => {
+      html += `<span class="filter-chip">tag:${esc(t)}<button onclick="removeCorpusTag('${esc(t)}')" title="Remove">×</button></span>`;
+    });
+    // text chips from query tokens
+    parseQueryTokens(filterState.query).chips.forEach(({label, remove}) => {
+      html += `<span class="filter-chip">${esc(label)}<button onclick="removeQueryToken('${esc(remove)}')" title="Remove">×</button></span>`;
+    });
+    row.innerHTML = html;
+  }
+
+  function parseQueryTokens(q) {
+    // Extract structured tokens and bare text; return { structured, bare, chips }
+    const structured = { rule: [], tag: [], det: null, family: [] };
+    const chips = [];
+    let bare = q;
+    // rule:X  tag:X  det:>N  det:<N  family:X
+    bare = bare.replace(/rule:(\S+)/gi, (m, v) => { structured.rule.push(v.toLowerCase()); chips.push({label:m, remove:m}); return ''; });
+    bare = bare.replace(/tag:(\S+)/gi,  (m, v) => { structured.tag.push(v.toLowerCase());  chips.push({label:m, remove:m}); return ''; });
+    bare = bare.replace(/det:[><](\d+)/gi, (m, v) => { structured.det = parseInt(v, 10); chips.push({label:m, remove:m}); return ''; });
+    bare = bare.replace(/family:(\S+)/gi,(m, v) => { structured.family.push(v.toLowerCase()); chips.push({label:m, remove:m}); return ''; });
+    bare = bare.trim();
+    return { structured, bare, chips };
+  }
 
   function renderRows() {
+    const { structured, bare } = parseQueryTokens(filterState.query);
     let rows = samples.slice();
-    if (filterQ) {
-      const q = filterQ.toLowerCase();
+
+    // det filter (quick-filter takes precedence over query det: token)
+    const detThreshold = filterState.detMin > 0 ? filterState.detMin : (structured.det || 0);
+    if (detThreshold > 0) rows = rows.filter(s => (s.detections||0) >= detThreshold);
+
+    // rule filter (AND for multiple)
+    if (filterState.rules.size > 0)
+      rows = rows.filter(s => [...filterState.rules].every(r => (s.rule_names||[]).includes(r)));
+    if (structured.rule.length)
+      rows = rows.filter(s => structured.rule.every(rv => (s.rule_names||[]).some(r => r.toLowerCase().includes(rv))));
+
+    // tag filter (AND for multiple)
+    if (filterState.tags.size > 0)
+      rows = rows.filter(s => [...filterState.tags].every(t => (s.tags||[]).includes(t)));
+    if (structured.tag.length)
+      rows = rows.filter(s => structured.tag.every(tv => (s.tags||[]).some(t => t.toLowerCase().includes(tv))));
+
+    // family filter
+    if (structured.family.length)
+      rows = rows.filter(s => structured.family.every(fv => (s.family||'').toLowerCase().includes(fv)));
+
+    // bare text — match across sha256, name, family, rules, tags
+    if (bare) {
+      const q = bare.toLowerCase();
       rows = rows.filter(s => [s.sha256, s.name, s.family, ...(s.rule_names||[]), ...(s.tags||[])].filter(Boolean).join(' ').toLowerCase().includes(q));
     }
+
     rows.sort((a, b) => {
       let av = a[sortCol] ?? (sortCol === 'detections' ? -1 : '');
       let bv = b[sortCol] ?? (sortCol === 'detections' ? -1 : '');
       return typeof av === 'number' ? (av - bv) * sortDir : String(av).localeCompare(String(bv)) * sortDir;
     });
-    document.getElementById('corpus-count').textContent = `${rows.length} / ${samples.length} samples`;
-    document.getElementById('corpus-tbody').innerHTML = rows.map(s => {
+
+    // ── Pagination ──
+    const total = rows.length;
+    const { pageSize } = filterState;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    filterState.page = Math.min(filterState.page, totalPages - 1);
+    const start = filterState.page * pageSize;
+    const end = Math.min(start + pageSize, total);
+    const pageRows = rows.slice(start, end);
+
+    const countLabel = total === 0
+      ? '0 samples'
+      : `${start + 1}–${end} of ${total}${total < samples.length ? ` (filtered from ${samples.length})` : ''}`;
+    document.getElementById('corpus-count').textContent = countLabel;
+
+    // Pagination controls
+    const pgEl = document.getElementById('corpus-pagination');
+    if (pgEl) {
+      if (totalPages <= 1) {
+        pgEl.innerHTML = '';
+      } else {
+        const cp = filterState.page;
+        pgEl.innerHTML =
+          `<button class="det-btn" onclick="setCorpusPage(${cp - 1})"${cp === 0 ? ' disabled' : ''}>‹ Prev</button>` +
+          `<span style="color:var(--text-dim);font-size:11px;letter-spacing:.05em">Page ${cp + 1} of ${totalPages}</span>` +
+          `<button class="det-btn" onclick="setCorpusPage(${cp + 1})"${cp >= totalPages - 1 ? ' disabled' : ''}>Next ›</button>`;
+      }
+    }
+
+    document.getElementById('corpus-tbody').innerHTML = pageRows.map(s => {
       const det = s.detections || 0;
       const detCls = det >= 30 ? 'det-high' : det >= 10 ? 'det-med' : 'det-low';
       const fam = s.family ? `<span class="family-badge" style="font-size:9px;padding:1px 5px">${esc(s.family)}</span>` : '<span style="color:var(--text-dim)">—</span>';
-      const rules = (s.rule_names||[]).map(r => `<span class="pill ${r.startsWith('T3')?'pill-t3':r.startsWith('T2')?'pill-t2':'pill-t1'}" style="font-size:9px">${esc(r.replace(/^T[123]-/,''))}</span>`).join('');
-      const tags = (s.tags||[]).slice(0,3).map(t => `<span class="tag" style="font-size:9px">${esc(t)}</span>`).join('');
-      return `<tr style="border-bottom:1px solid var(--border);cursor:pointer" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" onclick="corpusRowClick('${esc(s.sha256)}')">
-        <td style="padding:4px 8px;font-size:10px;color:var(--text-dim);white-space:nowrap">${esc((s.sha256||'').slice(0,16))}…</td>
-        <td style="padding:4px 8px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name||'—')}</td>
-        <td style="padding:4px 8px;color:var(--text-dim);white-space:nowrap">${(s.first_seen||'').slice(0,10)||'—'}</td>
-        <td style="padding:4px 8px;text-align:right" class="${detCls}">${det}</td>
-        <td style="padding:4px 8px">${fam}</td>
-        <td style="padding:4px 8px">${rules}</td>
-        <td style="padding:4px 8px">${tags}</td>
+      const rules = (s.rule_names||[]).map(r => `<span class="pill ${r.startsWith('T3')?'pill-t3':r.startsWith('T2')?'pill-t2':'pill-t1'}" style="font-size:10px">${esc(r.replace(/^T[123]-/,''))}</span>`).join('');
+      const tags = (s.tags||[]).map(t => { const st=tagColor(t); return `<span class="tag" style="font-size:10px;color:${st.color};border-color:${st.borderColor};background:${st.background}">${esc(t)}</span>`; }).join('');
+      const vtLink = s.vt_url ? `<a href="${esc(s.vt_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent2);text-decoration:none;margin-left:4px;font-size:10px" title="Open in VirusTotal">↗</a>` : '';
+      return `<tr data-sha256="${esc(s.sha256)}" style="border-bottom:1px solid var(--border);cursor:pointer" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''" onclick="toggleRowExpand('${esc(s.sha256)}')">
+        <td style="padding:5px 8px;font-size:11px;white-space:nowrap"><span style="color:var(--text-dim)">${esc((s.sha256||'').slice(0,16))}…</span>${vtLink}</td>
+        <td style="padding:5px 8px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name||'—')}</td>
+        <td style="padding:5px 8px;color:var(--text-dim);white-space:nowrap">${(s.first_seen||'').slice(0,10)||'—'}</td>
+        <td style="padding:5px 8px;text-align:right" class="${detCls}">${det}</td>
+        <td style="padding:5px 8px">${fam}</td>
+        <td style="padding:5px 8px">${rules}</td>
+        <td style="padding:5px 8px">${tags}</td>
       </tr>`;
     }).join('');
+    renderChips();
   }
 
+  // ── Expose filter mutators as page-global so onclick= handlers can call them ──
+  window.setCorpusDetFilter = function(n) {
+    filterState.detMin = n; filterState.page = 0;
+    el.querySelectorAll('.det-btn[data-det]').forEach(b => b.classList.toggle('active', parseInt(b.dataset.det)===n));
+    renderRows();
+  };
+  window.toggleCorpusRule = function(rule, cb) {
+    if (cb.checked) filterState.rules.add(rule);
+    else filterState.rules.delete(rule);
+    filterState.page = 0; renderRows();
+  };
+  window.removeCorpusRule = function(rule) {
+    filterState.rules.delete(rule);
+    const cb = document.getElementById('rcb-' + rule);
+    if (cb) cb.checked = false;
+    filterState.page = 0; renderRows();
+  };
+  window.clearCorpusRules = function() {
+    filterState.rules.clear();
+    el.querySelectorAll('[id^="rcb-"]').forEach(cb => cb.checked=false);
+    filterState.page = 0; renderRows();
+  };
+  window.toggleCorpusTag = function(tag, cb) {
+    if (cb.checked) filterState.tags.add(tag);
+    else filterState.tags.delete(tag);
+    filterState.page = 0; renderRows();
+  };
+  window.removeCorpusTag = function(tag) {
+    filterState.tags.delete(tag);
+    const cb = document.getElementById('tcb-' + tag);
+    if (cb) cb.checked = false;
+    filterState.page = 0; renderRows();
+  };
+  window.clearCorpusTags = function() {
+    filterState.tags.clear();
+    el.querySelectorAll('[id^="tcb-"]').forEach(cb => cb.checked=false);
+    filterState.page = 0; renderRows();
+  };
+  window.removeQueryToken = function(token) {
+    filterState.query = filterState.query.replace(token, '').trim();
+    const inp = document.getElementById('corpus-q-main');
+    if (inp) inp.value = filterState.query;
+    filterState.page = 0; renderRows();
+  };
+  window.setCorpusPage = function(p) {
+    filterState.page = p;
+    renderRows();
+    el.scrollTop = 0;
+  };
+  window.setCorpusPageSize = function(n) {
+    filterState.pageSize = n; filterState.page = 0;
+    el.querySelectorAll('.ps-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.ps) === n));
+    renderRows();
+  };
+
   renderRows();
-  document.getElementById('corpus-q').addEventListener('input', e => { filterQ = e.target.value.trim(); renderRows(); });
+
+  // ── Query input: syntax highlighting + tab-autocomplete ──
+  (function() {
+    const qInput = document.getElementById('corpus-q-main');
+    const qHl    = document.getElementById('corpus-q-hl');
+    const qAc    = document.getElementById('corpus-q-ac');
+
+    // Build value sets from corpus data
+    const acRules    = [...new Set(samples.flatMap(s => s.rule_names||[]))].sort();
+    const acTags     = [...new Set(samples.flatMap(s => s.tags||[]))].sort();
+    const acFamilies = [...new Set(samples.map(s => s.family).filter(Boolean))].sort();
+    const acKeys     = ['rule:', 'tag:', 'family:', 'det:>'];
+
+    function highlightQuery(text) {
+      let out = '';
+      let i = 0;
+      while (i < text.length) {
+        if (text[i] === ' ') { out += ' '; i++; continue; }
+        const start = i;
+        while (i < text.length && text[i] !== ' ') i++;
+        const tok = text.slice(start, i);
+        const ml = tok.match(/^(rule:)(\S*)$/i);
+        const mt = tok.match(/^(tag:)(\S*)$/i);
+        const md = tok.match(/^(det:)([><]?\d*)$/i);
+        const mf = tok.match(/^(family:)(\S*)$/i);
+        if (ml)      out += `<span class="qs-key">rule:</span><span class="qs-rule-val">${esc(ml[2])}</span>`;
+        else if (mt) out += `<span class="qs-key qs-tag-key">tag:</span><span class="qs-tag-val">${esc(mt[2])}</span>`;
+        else if (md) out += `<span class="qs-key qs-det-key">det:</span><span class="qs-det-val">${esc(tok.slice(4))}</span>`;
+        else if (mf) out += `<span class="qs-key qs-fam-key">family:</span><span class="qs-fam-val">${esc(mf[2])}</span>`;
+        else         out += `<span class="qs-bare">${esc(tok)}</span>`;
+      }
+      return out;
+    }
+
+    function updateHighlight() {
+      qHl.innerHTML = highlightQuery(qInput.value);
+    }
+
+    // Autocomplete state
+    let acSuggestions = [];
+    let acIndex = -1;
+
+    function getCurrentToken() {
+      const pos = qInput.selectionStart || 0;
+      const before = qInput.value.slice(0, pos);
+      const spaceIdx = before.lastIndexOf(' ');
+      return { token: before.slice(spaceIdx + 1), tokenStart: spaceIdx + 1 };
+    }
+
+    function getSuggestions(token) {
+      const tl = token.toLowerCase();
+      if (!tl) return [];
+      if (!tl.includes(':')) {
+        return acKeys.filter(k => k.startsWith(tl))
+          .map(k => ({ display: k, insert: k, type: 'key' }));
+      }
+      const ci = token.indexOf(':');
+      const key = token.slice(0, ci + 1).toLowerCase();
+      const val = token.slice(ci + 1).toLowerCase();
+      if (key === 'rule:') {
+        return acRules.filter(r => r.toLowerCase().includes(val)).slice(0, 15)
+          .map(r => ({ display: 'rule:' + r, insert: 'rule:' + r, type: 'rule' }));
+      }
+      if (key === 'tag:') {
+        return acTags.filter(t => t.toLowerCase().includes(val)).slice(0, 15)
+          .map(t => ({ display: 'tag:' + t, insert: 'tag:' + t, type: 'tag' }));
+      }
+      if (key === 'family:') {
+        return acFamilies.filter(f => f.toLowerCase().includes(val)).slice(0, 15)
+          .map(f => ({ display: 'family:' + f, insert: 'family:' + f, type: 'family' }));
+      }
+      if (key === 'det:') {
+        return ['>5','>10','>25','>50','>100']
+          .filter(v => v.startsWith(val || '>'))
+          .map(v => ({ display: 'det:' + v, insert: 'det:' + v, type: 'det' }));
+      }
+      return [];
+    }
+
+    const typeColors = {
+      rule: 'var(--accent)', tag: '#e0a040',
+      family: '#60c080', det: '#e06060', key: 'var(--accent)'
+    };
+
+    function renderAc() {
+      if (!acSuggestions.length) { qAc.style.display = 'none'; return; }
+      qAc.style.display = 'block';
+      qAc.innerHTML = acSuggestions.map((s, i) =>
+        `<div class="ac-item${i === acIndex ? ' ac-active' : ''}" data-i="${i}" style="color:${typeColors[s.type]||'var(--text)'}">${esc(s.display)}</div>`
+      ).join('');
+      qAc.querySelectorAll('.ac-item').forEach(item => {
+        item.addEventListener('mousedown', e => { e.preventDefault(); applySuggestion(+item.dataset.i); });
+      });
+    }
+
+    function applySuggestion(i) {
+      const s = acSuggestions[i];
+      if (!s) return;
+      const { tokenStart } = getCurrentToken();
+      const pos = qInput.selectionStart || 0;
+      const after = qInput.value.slice(pos);
+      qInput.value = qInput.value.slice(0, tokenStart) + s.insert + ' ' + after.trimStart();
+      const newPos = tokenStart + s.insert.length + 1;
+      qInput.setSelectionRange(newPos, newPos);
+      filterState.query = qInput.value;
+      renderRows();
+      updateHighlight();
+      hideAc();
+    }
+
+    function hideAc() { acSuggestions = []; acIndex = -1; qAc.style.display = 'none'; }
+
+    function updateAc() {
+      const { token } = getCurrentToken();
+      acSuggestions = getSuggestions(token);
+      acIndex = -1;
+      renderAc();
+    }
+
+    qInput.addEventListener('input', e => {
+      filterState.query = e.target.value;
+      filterState.page = 0;
+      renderRows();
+      updateHighlight();
+      updateAc();
+    });
+
+    qInput.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') {
+        if (!acSuggestions.length) return;
+        e.preventDefault();
+        acIndex = Math.min(acIndex + 1, acSuggestions.length - 1);
+        renderAc();
+      } else if (e.key === 'ArrowUp') {
+        if (!acSuggestions.length) return;
+        e.preventDefault();
+        acIndex = Math.max(acIndex - 1, -1);
+        renderAc();
+      } else if (e.key === 'Tab' || (e.key === 'Enter' && acSuggestions.length)) {
+        if (acSuggestions.length) {
+          e.preventDefault();
+          applySuggestion(acIndex >= 0 ? acIndex : 0);
+        }
+      } else if (e.key === 'Escape') {
+        hideAc();
+      }
+    });
+
+    qInput.addEventListener('blur', () => { setTimeout(hideAc, 150); });
+  })();
+
   el.querySelectorAll('th.ch').forEach(th => {
     th.addEventListener('click', () => {
       if (sortCol === th.dataset.col) sortDir *= -1;
       else { sortCol = th.dataset.col; sortDir = th.dataset.col === 'detections' ? -1 : 1; }
+      filterState.page = 0;
       renderRows();
     });
   });
@@ -2231,6 +2788,176 @@ function corpusRowClick(sha256) {
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   const node = gData.nodes.find(n => n.id === 'sample:' + sha256);
   if (node) onNodeClick(node);
+}
+
+// ── Tag coloring ──────────────────────────────────────────────────────────
+function djb2(str) {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i);
+  return h >>> 0;
+}
+
+const _TAG_PALETTE = [
+  {color:'#8a9ab8', borderColor:'#3a4060', background:'rgba(58,64,96,.18)'},
+  {color:'#9a7aef', borderColor:'#4a3070', background:'rgba(74,48,112,.18)'},
+  {color:'#4f8ef7', borderColor:'#2a4080', background:'rgba(42,64,128,.18)'},
+  {color:'#4fef8e', borderColor:'#2a6040', background:'rgba(42,96,64,.18)'},
+  {color:'#efb84f', borderColor:'#705020', background:'rgba(112,80,32,.18)'},
+  {color:'#ef8e4f', borderColor:'#703020', background:'rgba(112,48,32,.18)'},
+  {color:'#38bdf8', borderColor:'#1a5a80', background:'rgba(26,90,128,.18)'},
+];
+
+function tagColor(tag) {
+  const t = tag.toLowerCase();
+  // Threat
+  if (['spreader','trojan','ransomware','backdoor','rootkit','exploit','rat','worm'].some(k => t.includes(k)))
+    return {color:'#ef5a5a', borderColor:'#8a2020', background:'rgba(239,90,90,.12)'};
+  // Delivery/loader
+  if (['dropper','downloader','loader','installer','injector','bundler'].some(k => t.includes(k)))
+    return {color:'#efb84f', borderColor:'#7a5010', background:'rgba(239,184,79,.12)'};
+  // Evasion
+  if (['obfuscated','detect-debug-env','anti-vm','packer','encrypted','anti-debug'].some(k => t.includes(k)))
+    return {color:'#ef8e4f', borderColor:'#7a4010', background:'rgba(239,142,79,.12)'};
+  // Network/C2
+  if (['c2','network','botnet'].some(k => t.includes(k)))
+    return {color:'#4f8ef7', borderColor:'#1a3a80', background:'rgba(79,142,247,.12)'};
+  // Signed/trusted
+  if (['signed','trusted'].some(k => t.includes(k)))
+    return {color:'#4fef8e', borderColor:'#1a6030', background:'rgba(79,239,142,.12)'};
+  // Hash fallback
+  return _TAG_PALETTE[djb2(tag) % _TAG_PALETTE.length];
+}
+
+// ── Corpus dropdown toggle ────────────────────────────────────────────────
+function toggleCorpusDropdown(id) {
+  const dd = document.getElementById(id);
+  if (!dd) return;
+  const wasOpen = dd.style.display !== 'none';
+  // Close all dropdowns first
+  document.querySelectorAll('.filter-dropdown').forEach(d => d.style.display = 'none');
+  if (!wasOpen) dd.style.display = 'block';
+}
+// Close dropdowns on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.filter-dropdown-wrap'))
+    document.querySelectorAll('.filter-dropdown').forEach(d => d.style.display = 'none');
+});
+
+// ── Row expansion ─────────────────────────────────────────────────────────
+const sampleDetailCache = {};
+
+function toggleRowExpand(sha256) {
+  const existing = document.getElementById('expand-' + sha256);
+  if (existing) { existing.remove(); return; }
+  const tr = document.querySelector(`tr[data-sha256="${sha256}"]`);
+  if (!tr) return;
+  const expandTr = document.createElement('tr');
+  expandTr.id = 'expand-' + sha256;
+  expandTr.innerHTML = `<td colspan="7" style="padding:0;border-bottom:2px solid var(--border)">
+    <div class="row-expand" id="expand-body-${sha256}">
+      <div style="color:var(--text-dim);padding:4px;font-size:11px">Loading…</div>
+    </div>
+  </td>`;
+  tr.after(expandTr);
+  loadExpandDetail(sha256);
+}
+
+function loadExpandDetail(sha256) {
+  if (sampleDetailCache[sha256]) {
+    renderExpandDetail(sha256, sampleDetailCache[sha256]);
+    return;
+  }
+  fetch(`/api/sample/${sha256}`).then(r => r.json()).then(data => {
+    sampleDetailCache[sha256] = data;
+    renderExpandDetail(sha256, data);
+  }).catch(e => {
+    const body = document.getElementById('expand-body-' + sha256);
+    if (body) body.innerHTML = `<div style="color:var(--danger);font-size:11px">Failed: ${e}</div>`;
+  });
+}
+
+function renderExpandDetail(sha256, d) {
+  const body = document.getElementById('expand-body-' + sha256);
+  if (!body) return;
+  const det = d.detections || 0;
+  const detCls = det >= 30 ? 'det-high' : det >= 10 ? 'det-med' : 'det-low';
+
+  let html = `<div class="expand-header-row">
+    <span class="det-count ${detCls}" style="font-size:18px">${det}</span>
+    <span style="font-size:10px;color:var(--text-dim)">det</span>
+    ${d.family ? `<span class="family-badge" style="font-size:10px;padding:2px 7px">${esc(d.family)}</span>` : ''}
+    ${d.file_type ? `<span style="font-size:10px;color:var(--text-dim)">${esc(d.file_type)}</span>` : ''}
+    ${d.first_seen ? `<span style="font-size:10px;color:var(--text-dim)">${d.first_seen.slice(0,10)}</span>` : ''}
+    ${d.last_seen ? `<span style="font-size:10px;color:var(--text-dim)">→ ${d.last_seen.slice(0,10)}</span>` : ''}
+  </div>`;
+
+  if (d.names && d.names.length > 1) {
+    html += `<div class="expand-section"><div class="expand-section-label">Names</div>
+      <div style="font-size:11px;color:var(--text-dim)">${d.names.slice(0,8).map(n=>esc(n)).join(' · ')}</div>
+    </div>`;
+  }
+
+  if (d.tags && d.tags.length) {
+    html += `<div class="expand-section"><div class="expand-section-label">Tags</div>`;
+    html += d.tags.map(t => { const st=tagColor(t); return `<span class="tag" style="font-size:9px;color:${st.color};border-color:${st.borderColor};background:${st.background}">${esc(t)}</span>`; }).join('');
+    html += `</div>`;
+  }
+
+  if (d.rule_matches && d.rule_matches.length) {
+    const sorted = [...d.rule_matches].sort((a,b) => (b.tier||'').localeCompare(a.tier||''));
+    html += `<div class="expand-section"><div class="expand-section-label">Rule Hits (${sorted.length})</div>`;
+    sorted.forEach(m => {
+      const cls = m.tier==='T3'?'pill-t3':m.tier==='T2'?'pill-t2':'pill-t1';
+      let excerpts = [];
+      try { excerpts = JSON.parse(m.matched_strings_json||'[]').slice(0,2); } catch(e) {}
+      const excerptHtml = excerpts.length
+        ? `<span style="font-size:9px;color:var(--text-dim);margin-left:6px">${excerpts.map(h=>esc(h.data||h.pattern||'')).join(' · ')}</span>`
+        : '';
+      html += `<div style="margin:2px 0"><span class="pill ${cls}" style="font-size:9px">${esc(m.rule_name)}</span>${excerptHtml}</div>`;
+    });
+    html += `</div>`;
+  }
+
+  if (d.provider_references && d.provider_references.length) {
+    html += `<div class="expand-section"><div class="expand-section-label">Providers</div>`;
+    d.provider_references.forEach(p => {
+      html += `<span class="tag" style="font-size:9px;border-color:var(--warn);color:var(--warn)">${esc(p)}</span>`;
+    });
+    html += `</div>`;
+  }
+
+  if (d.embedded_urls && d.embedded_urls.length) {
+    html += `<div class="expand-section"><div class="expand-section-label">Embedded URLs (${d.embedded_urls.length})</div>
+      <div class="url-list">`;
+    d.embedded_urls.slice(0,10).forEach(u => { html += `<div>${esc(u.id||u.url||JSON.stringify(u))}</div>`; });
+    if (d.embedded_urls.length > 10) html += `<div style="color:var(--text-dim)">…${d.embedded_urls.length-10} more</div>`;
+    html += `</div></div>`;
+  }
+
+  if (d.pe_info && d.pe_info.imphash) {
+    html += `<div class="expand-section"><div class="expand-section-label">PE</div>
+      <div class="kv-grid">
+        <span class="kv-k">imphash</span><span class="kv-v" style="font-size:10px">${esc(d.pe_info.imphash)}</span>
+        ${d.pe_info.timestamp ? `<span class="kv-k">timestamp</span><span class="kv-v">${esc(d.pe_info.timestamp)}</span>` : ''}
+      </div></div>`;
+  }
+
+  if (d.scan_text) {
+    html += `<div class="expand-section">
+      <details>
+        <summary style="font-size:10px;letter-spacing:.1em;color:var(--text-dim);text-transform:uppercase;cursor:pointer;padding-bottom:3px;border-bottom:1px solid var(--border)">Scan Text</summary>
+        <pre class="scan-text-pre">${esc(d.scan_text)}</pre>
+      </details></div>`;
+  }
+
+  html += `<div class="expand-actions">`;
+  if (d.vt_url)
+    html += `<a href="${esc(d.vt_url)}" target="_blank" rel="noopener" class="expand-btn">Open in VirusTotal ↗</a>`;
+  html += `<button class="expand-btn" onclick="corpusRowClick('${esc(sha256)}')">View in Graph →</button>`;
+  html += `<button class="expand-btn" onclick="navigator.clipboard.writeText('${esc(sha256)}').then(()=>showToast('SHA256 copied'))">Copy SHA256</button>`;
+  html += `</div>`;
+
+  body.innerHTML = html;
 }
 
 // ── Analytics toggle ──────────────────────────────────────────────────────
@@ -2335,6 +3062,13 @@ document.getElementById('btn-demo').addEventListener('click', () => {
     isDemoMode = true;
     document.getElementById('btn-demo').classList.add('active');
 
+    // Close analytics pane if open
+    if (isAnalyticsMode) {
+      isAnalyticsMode = false;
+      document.getElementById('btn-analytics').classList.remove('active');
+      document.getElementById('analytics-wrap').style.display = 'none';
+    }
+
     // Hide sidebar
     if (!demoState.sidebarHidden) {
       document.getElementById('layout').classList.add('sidebar-hidden');
@@ -2426,15 +3160,40 @@ document.getElementById('btn-demo').addEventListener('click', () => {
 
 function loadAnalytics() {
   if (analyticsCache) { renderAnalytics(analyticsCache); return; }
-  document.getElementById('analytics-wrap').querySelector('.analytics-grid').style.opacity = '0.5';
+  document.getElementById('atab-corpus').style.opacity = '0.5';
   fetch('/api/analytics').then(r => r.json()).then(data => {
     analyticsCache = data;
-    document.getElementById('analytics-wrap').querySelector('.analytics-grid').style.opacity = '1';
+    document.getElementById('atab-corpus').style.opacity = '1';
     renderAnalytics(data);
   }).catch(e => {
-    document.getElementById('analytics-wrap').querySelector('.analytics-grid').innerHTML = `<div style="color:var(--danger);padding:20px">Failed: ${e}</div>`;
+    document.getElementById('atab-corpus').innerHTML = `<div style="color:var(--danger);padding:20px">Failed: ${e}</div>`;
   });
 }
+
+let frontierCache = null;
+let frontierCharts = {};
+function loadFrontier() {
+  if (frontierCache) { renderFrontier(frontierCache); return; }
+  document.getElementById('atab-frontier').style.opacity = '0.5';
+  fetch('/api/analytics/frontier').then(r => r.json()).then(data => {
+    frontierCache = data;
+    document.getElementById('atab-frontier').style.opacity = '1';
+    renderFrontier(data);
+  }).catch(e => {
+    document.getElementById('atab-frontier').innerHTML = `<div style="color:var(--danger);padding:20px">Failed: ${e}</div>`;
+  });
+}
+
+// ── Analytics tab switching ──────────────────────────────────────────────
+document.querySelectorAll('.analytics-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.atab;
+    document.querySelectorAll('.analytics-tab').forEach(b => b.classList.toggle('active', b.dataset.atab === tab));
+    document.querySelectorAll('.analytics-pane').forEach(p => p.style.display = p.id === 'atab-' + tab ? '' : 'none');
+    if (tab === 'corpus') loadAnalytics();
+    else if (tab === 'frontier') loadFrontier();
+  });
+});
 
 // ── Cross-chart filter state ──────────────────────────────────────────────
 let analyticsFilter = { archetype: null, family: null, platform: null };
@@ -2469,6 +3228,7 @@ function renderAnalytics(data) {
   renderScatterPlot(data.sample_scatter);
   renderHeatmap(data.rule_time_heatmap);
   renderPipelineTable(data.family_pipeline);
+
 }
 
 function renderFunnelChart(d) {
@@ -2607,7 +3367,7 @@ function renderTimelineChart(d) {
           pointRadius: 2,
         },
         {
-          label: 'T3 Attributed',
+          label: 'T3 Families (cumulative)',
           data: months.map(m => m.attributed),
           borderColor: '#4fef8e',
           backgroundColor: 'rgba(79,239,142,0.2)',
@@ -2824,6 +3584,9 @@ function renderScatterPlot(d) {
     pointRadius: tier === 3 ? 4 : tier === 2 ? 3 : 2,
     pointHoverRadius: 6,
   }));
+  // Clamp x-axis to the earliest T3-attributed sample so pre-AI noise doesn't dominate
+  const t3Dates = d.samples.filter(s => s.tier === 3 && s.fs).map(s => new Date(s.fs).getTime());
+  const xMin = t3Dates.length ? Math.min(...t3Dates) : undefined;
   const ctx = document.getElementById('chart-scatter');
   analyticsCharts.scatter = new Chart(ctx, {
     type: 'scatter',
@@ -2851,12 +3614,19 @@ function renderScatterPlot(d) {
             mode: 'xy',
             onZoom: () => { document.getElementById('scatter-reset-zoom').style.display = ''; },
           },
-          pan: { enabled: false },
+          pan: {
+            enabled: false,
+          },
+          limits: {
+            x: { minRange: 1000 * 60 * 60 * 24 * 30 },
+            y: { minRange: 5 },
+          },
         },
       },
       scales: {
         x: {
           type: 'time',
+          min: xMin,
           time: { unit: 'month', tooltipFormat: 'yyyy-MM-dd' },
           grid: { color: '#1a1e28' },
           title: { display: true, text: 'First Seen', color: '#5a6070' }
@@ -2983,6 +3753,7 @@ document.getElementById('arch-scale-toggle').addEventListener('click', () => {
   btn.classList.toggle('active', archLogScale);
   if (analyticsCache) renderArchetypeChart(analyticsCache.archetype_distribution);
 });
+
 
 function renderPipelineTable(d) {
   const sumEl = document.getElementById('pipeline-summary');
@@ -3303,6 +4074,147 @@ document.getElementById('modal-save').addEventListener('click', () => {
   });
 });
 
+// ── Frontier Progression charts ───────────────────────────────────────────────
+function renderFrontier(data) {
+  Object.values(frontierCharts).forEach(c => { if (c && c.destroy) c.destroy(); });
+  frontierCharts = {};
+  renderDensityChart(data.archetype_density);
+  renderVelocityChart(data.variant_velocity);
+  renderProviderDiversityChart(data.provider_diversity);
+  renderA7Ladder(data.a7_ladder);
+}
+
+function renderDensityChart(d) {
+  if (!d) return;
+  const ctx = document.getElementById('chart-density');
+  // d = {archetypes: [{id, families: [{name, first_confirmed}]}]}
+  // Build a timeline: each family is a point on its archetype's row
+  const archetypes = d.archetypes.filter(a => a.families.length > 0);
+  const datasets = archetypes.map(a => ({
+    label: a.id,
+    data: a.families.map(f => ({ x: f.first_confirmed ? new Date(f.first_confirmed).getTime() : null, y: a.id, family: f.name })).filter(p => p.x),
+    backgroundColor: a.color || '#4f8ef7',
+    pointRadius: 6,
+    pointHoverRadius: 9,
+    showLine: false,
+  }));
+  frontierCharts.density = new Chart(ctx, {
+    type: 'scatter',
+    data: { datasets },
+    options: {
+      responsive: true,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: (items) => items[0]?.raw?.family || '',
+            label: (item) => {
+              const d = item.raw;
+              return `${new Date(d.x).toISOString().split('T')[0]} — ${item.dataset.label}`;
+            }
+          }
+        },
+      },
+      scales: {
+        x: { type: 'time', time: { unit: 'month' }, grid: { color: '#1a1e28' }, title: { display: true, text: 'First Confirmed', color: '#5a6070' } },
+        y: { type: 'category', labels: archetypes.map(a => a.id), grid: { color: '#1a1e28' } },
+      }
+    }
+  });
+}
+
+function renderVelocityChart(d) {
+  if (!d) return;
+  const ctx = document.getElementById('chart-velocity');
+  // d = {months: [...], archetypes: [{id, color, counts: [...]}]}
+  const datasets = d.archetypes.map(a => ({
+    label: a.id,
+    data: a.counts,
+    borderColor: a.color,
+    backgroundColor: 'transparent',
+    tension: 0.3,
+    pointRadius: 2,
+    borderWidth: 2,
+  }));
+  frontierCharts.velocity = new Chart(ctx, {
+    type: 'line',
+    data: { labels: d.months, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
+        y: { grid: { color: '#1a1e28' }, beginAtZero: true, title: { display: true, text: 'Cumulative Samples', color: '#5a6070' } },
+      }
+    }
+  });
+}
+
+function renderProviderDiversityChart(d) {
+  if (!d) return;
+  const ctx = document.getElementById('chart-provider-diversity');
+  // d = {providers: [...], archetypes: [{id, color, counts: [...]}]}
+  const datasets = d.archetypes.map(a => ({
+    label: a.id,
+    data: a.counts,
+    backgroundColor: a.color,
+  }));
+  frontierCharts.providerDiv = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: d.providers, datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'top', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } } },
+      scales: {
+        x: { grid: { display: false }, stacked: true },
+        y: { grid: { color: '#1a1e28' }, beginAtZero: true, stacked: true },
+      }
+    }
+  });
+}
+
+function renderA7Ladder(d) {
+  if (!d) return;
+  const el = document.getElementById('a7-ladder');
+  // d = {levels: [{level, label, description}], families: [{name, color, level, providers, key_custody, lm_purpose, gray, mode}]}
+  const modeColors = { directive: '#ef8c4f', generative: '#4fa0ef' };
+  const modeBg    = { directive: '#3a2010', generative: '#101a3a' };
+  let html = '<div style="font-size:10px;color:var(--text-dim);margin-bottom:10px;line-height:1.7">';
+  html += '<span style="background:#3a2010;color:#ef8c4f;border:1px solid #ef8c4f;border-radius:3px;padding:1px 5px;font-size:9px;margin-right:6px">DIRECTIVE</span>';
+  html += 'LLM selects and sequences tools — disrupt the LLM channel to paralyze the engagement.&nbsp;&nbsp;';
+  html += '<span style="background:#101a3a;color:#4fa0ef;border:1px solid #4fa0ef;border-radius:3px;padding:1px 5px;font-size:9px;margin-right:6px">GENERATIVE</span>';
+  html += 'LLM generates content or code — detect credential theft and provider API abuse.';
+  html += '</div>';
+  html += '<table style="width:100%;border-collapse:collapse;font-size:11px">';
+  html += '<tr style="border-bottom:1px solid var(--border)">';
+  html += '<th style="text-align:left;padding:6px 8px;color:var(--text-dim);width:110px">Family</th>';
+  html += '<th style="text-align:left;padding:6px 8px;color:var(--text-dim);width:80px">Mode</th>';
+  d.levels.forEach(l => {
+    html += `<th style="text-align:center;padding:6px 4px;color:var(--text-dim);font-size:9px;max-width:90px" title="${l.description}">${l.label}</th>`;
+  });
+  html += '<th style="text-align:left;padding:6px 8px;color:var(--text-dim)">Key Custody</th>';
+  html += '<th style="text-align:left;padding:6px 8px;color:var(--text-dim)">LLM Purpose</th>';
+  html += '</tr>';
+  d.families.forEach(f => {
+    const mc = modeColors[f.mode] || '#888';
+    const mb = modeBg[f.mode]    || '#222';
+    const ml = f.mode === 'directive' ? 'DIRECTIVE' : 'GENERATIVE';
+    html += `<tr style="border-bottom:1px solid var(--border)">`;
+    html += `<td style="padding:6px 8px;color:${f.color};font-weight:600">${f.name}${f.gray ? ' <span style="color:var(--text-dim);font-weight:400;font-size:9px">GRAY</span>' : ''}</td>`;
+    html += `<td style="padding:6px 8px"><span style="background:${mb};color:${mc};border:1px solid ${mc};border-radius:3px;padding:1px 4px;font-size:8px;letter-spacing:0.03em">${ml}</span></td>`;
+    d.levels.forEach(l => {
+      const reached = f.level >= l.level;
+      html += `<td style="text-align:center;padding:6px 4px"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${reached ? f.color : 'var(--surface2)'};border:1px solid ${reached ? f.color : 'var(--border)'};opacity:${reached ? 1 : 0.3}"></span></td>`;
+    });
+    html += `<td style="padding:6px 8px;color:var(--text-dim);font-size:10px">${f.key_custody}</td>`;
+    html += `<td style="padding:6px 8px;color:var(--text-dim);font-size:10px">${f.lm_purpose}</td>`;
+    html += '</tr>';
+  });
+  html += '</table>';
+  el.innerHTML = html;
+}
+
 // ── Toast ─────────────────────────────────────────────────────────────────────
 let toastTimer = null;
 function showToast(msg, isError) {
@@ -3418,7 +4330,7 @@ function renderSampleDetail(d) {
   </div>`;
 
   if (d.tags && d.tags.length)
-    html += `<div class="detail-section"><h3>Tags</h3>${d.tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>`;
+    html += `<div class="detail-section"><h3>Tags</h3>${d.tags.map(t => { const st=tagColor(t); return `<span class="tag" style="color:${st.color};border-color:${st.borderColor};background:${st.background}">${esc(t)}</span>`; }).join('')}</div>`;
 
   if (d.rule_matches && d.rule_matches.length) {
     const sorted = [...d.rule_matches].sort((a,b) => (b.tier||'').localeCompare(a.tier||''));

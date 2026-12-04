@@ -43,9 +43,9 @@ VT_TELEMETRY_URL = "https://www.virustotal.com/api/v3/gti/indicators/file/{sha25
 # infrastructure anchors reachable from CAIRN's synthesized scan text (PE resource
 # hashes are not — see _pe_info_summary), so a C2 literal is only expressible as a
 # rule if these are stored. Requested on the intelligence-search path as well as the
-# per-file path: VT honours the parameter on both and it costs no extra API call.
-# Omitting it here is what left 94.4% of the corpus without relationship data,
-# silently capping every infrastructure-keyed rule.
+# per-file path: VT honours the parameter on both and it costs no extra API call
+# (verified 2026-08-01). Omitting it here is what left 94.4% of the corpus without
+# relationship data, silently capping every infrastructure-keyed rule.
 VT_FILE_RELATIONSHIPS = "contacted_urls,contacted_domains,contacted_ips,embedded_urls"
 CONTENT_MODIFIER_RE = re.compile(r'content:("[^"]+"|\S+)', re.IGNORECASE)
 
@@ -299,6 +299,13 @@ def scan_text_from_vt_row(row: VTRow, *, include_ids_rule_text: bool = True) -> 
     (e.g. `ET INFO OpenAI API Domain in DNS Lookup (api .openai .com)`) rather than any
     property of the file. Substring detectors that scan this field attribute the
     signature's vocabulary to the sample — see `provider_references`.
+
+    `goresym`, `dot_net_assembly` and `pe_info.resource_details` are the *benign-hypothesis*
+    fields (CLAUDE.md → the primary-artifact gate, step 3): a Go module path, a .NET
+    manifest-resource name or an `RT_RCDATA` typed `ZIP`/`PHP` states what the program's own
+    author thought they were building. They are the only claims in this text that come from
+    the file rather than from a scanner's opinion of it, so they should be read before the
+    AV/sigma/threat-classification fields, not after.
     """
     attrs = row.attributes
     useful = {
@@ -321,6 +328,7 @@ def scan_text_from_vt_row(row: VTRow, *, include_ids_rule_text: bool = True) -> 
         "content_snippets": _decode_vt_snippets(row.raw.get("snippets")),
         "goresym": _goresym_summary(attrs.get("goresym")),
         "dot_net_assembly": _dot_net_summary(attrs.get("dot_net_assembly")),
+        "bundle_info": attrs.get("bundle_info"),
     }
     relationship_values = _relationship_values(row.relationships)
     return "\n".join([str(useful), str(relationship_values)])
@@ -331,7 +339,11 @@ def provider_references_from_row(row: VTRow) -> list[str]:
 
     Prefer this over `provider_references(scan_text)`. An IDS rule's `rule_msg` names
     the provider it watches for, so scanning it makes any sample that merely triggered
-    `ET INFO OpenAI API Domain in DNS Lookup` look like it references OpenAI.
+    `ET INFO OpenAI API Domain in DNS Lookup` look like it references OpenAI. CONVAGENT's
+    `autobg.exe` (`1c3c4552`) was recorded as an OpenAI referent on that basis alone
+    while its behaviour data was missing; the reference happened to be genuine, but
+    `0d3e0a81` (hope.exe) is the same shape and unverified. 2 of 4825 corpus samples
+    derive a provider reference solely from IDS text.
     """
     return provider_references(scan_text_from_vt_row(row, include_ids_rule_text=False))
 
@@ -350,6 +362,8 @@ def provider_references(text: str) -> list[str]:
         "xAI": ["grok", "api.x.ai"],
         "Together AI": ["together", "api.together.xyz"],
         "Cohere": ["cohere", "api.cohere.ai"],
+        "Fireworks AI": ["fireworks.ai", "api.fireworks.ai"],
+        "SiliconFlow": ["siliconflow", "cloud.siliconflow.cn", "api.siliconflow.cn"],
     }
     lowered = text.lower()
     return [name for name, needles in providers.items() if any(needle in lowered for needle in needles)]
@@ -418,8 +432,8 @@ def _pe_info_summary(pe_info: dict[str, Any] | None) -> dict[str, Any] | None:
     - resource_details file types (can reveal embedded scripts)
 
     Note on `import_list`: VT's field is `import_list` (a list of
-    `{library_name, imported_functions}`), *not* `imports`. This helper previously read
-    `imports`, so no import name ever reached a rule — 0 of 4816 corpus samples
+    `{library_name, imported_functions}`), *not* `imports`. This helper read `imports`
+    until 2026-08-05, so no import name ever reached a rule — 0 of 4816 corpus samples
     carried `pe_info.imports` while 4403 carried `import_list`. Do not "simplify" the
     key back.
     """
@@ -439,7 +453,11 @@ def _pe_info_summary(pe_info: dict[str, Any] | None) -> dict[str, Any] | None:
             if isinstance(imported, list):
                 functions.extend(str(f) for f in imported)
     return {
+        # Kept under the historical key so existing rules that reference `imports` in
+        # scan text keep working; it now actually carries the DLL names.
         "imports": libraries[:100],
+        # Median sample imports 112 functions, p90 396 — the cap keeps scan_text bounded
+        # without truncating a typical binary's table.
         "imported_functions": functions[:400],
         "exports": [str(e) for e in exports[:200]] if isinstance(exports, list) else [],
         "compiler_product_versions": pe_info.get("compiler_product_versions"),
@@ -448,7 +466,14 @@ def _pe_info_summary(pe_info: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _resource_details_summary(resource_details: Any) -> dict[str, list[str]] | None:
-    """Distinct resource types and detected file types from pe_info.resource_details."""
+    """Distinct resource types and detected file types from pe_info.resource_details.
+
+    Each entry also carries `sha256`, `entropy` and `chi2`; those are per-resource noise
+    (42k entries corpus-wide) and are dropped. What is worth scanning is the *filetype*
+    column — an `RT_RCDATA` resource typed `ZIP`, `PHP` or `ASCII text` is the tell for a
+    script or archive carried inside a PE, which is exactly the wrapper case the static
+    import table cannot describe.
+    """
     if not isinstance(resource_details, list):
         return None
     types: list[str] = []
@@ -475,10 +500,12 @@ def _goresym_summary(goresym: dict[str, Any] | None) -> dict[str, Any] | None:
       hardcoded API keys injected via `-X main.VarName=value`
     - `module_path` and `deps`, which are the strongest benign-hypothesis evidence
       reachable without a download: the module path is the author's own name for the
-      program and the dependency list describes what it actually links.
+      program (`YaHackVLC/cmd/host`, `github.com/NextChapterSoftware/chissl`) and the
+      dependency list describes what it actually links. CONVAGENT's retraction turned on
+      exactly this field showing three unrelated benign projects.
 
     The Go version key is `goVersion` (lower g) in VT's payload; this helper read
-    `GoVersion` until 2026-08-05 and returned None for all samples that had one.
+    `GoVersion` until 2026-08-05 and returned None for all 319 samples that had one.
     Both spellings are accepted now.
     """
     if not goresym or not isinstance(goresym, dict):
@@ -505,9 +532,22 @@ def _goresym_summary(goresym: dict[str, Any] | None) -> dict[str, Any] | None:
 def _dot_net_summary(dot_net: dict[str, Any] | None) -> dict[str, Any] | None:
     """Extract the provenance-bearing fields from a .NET assembly's VT metadata.
 
-    Surfaces manifest_resource names, type_definition_list (namespace + type names),
-    external_assemblies, assembly_name, and clr_version. Numeric layout fields
-    (streams, tables_rows_map, RVAs) are dropped — they carry no strings to match.
+    Not previously included in scan text at all, which cost CAIRN two retractions:
+
+    - `manifest_resource` names the embedded resources. For a PS2EXE/ILMerge-style
+      wrapper this is the *program*, while the assembly's own type list and
+      `external_assemblies` describe only the *host* — DYNOVA's manifest resource was
+      literally `SpiceworksDashboard.ps1`.
+    - `type_definition_list` is the closest thing to a symbol table available without a
+      download: namespaces plus type names, i.e. the shape of the call sites.
+    - `external_assemblies` is a genuine reference list, but for a script host it is a
+      floor, not a ceiling — the script `Add-Type`s what it needs at runtime, so its
+      *absence* proves nothing (the DYNOVA gate wrongly read a missing `System.Net` as
+      "no HTTP possible"; line 41 of the embedded script was
+      `Add-Type -AssemblyName System.Net.Http`).
+
+    Numeric layout fields (`streams`, `tables_rows_map`, RVAs) are dropped — they carry
+    no strings to match.
     """
     if not dot_net or not isinstance(dot_net, dict):
         return None
@@ -629,3 +669,4 @@ def _epoch_to_iso(value: Any) -> str | None:
         return datetime.fromtimestamp(int(value), tz=timezone.utc).date().isoformat()
     except (TypeError, ValueError, OSError):
         return None
+

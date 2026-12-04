@@ -232,8 +232,18 @@ async def refresh_samples(
                 if telemetry:
                     vt_row.raw.setdefault("cairn", {})["telemetry"] = telemetry
             # Preserve snippet and behaviour data from the existing DB record — neither is
-            # returned by the plain file lookup endpoint. Without this, a refresh would
-            # silently discard them.
+            # returned by the plain file lookup endpoint. Snippets come from
+            # `cairn pull --snippets`, behaviours from a separate /behaviours call.
+            # Without this, a refresh would silently discard them.
+            #
+            # The behaviours half matters more than it looks: sandbox network evidence
+            # (dns_hostnames, memory_pattern_urls) is frequently the *sole* carrier of a
+            # family's C2 indicators, and it is not recoverable from the file report. A
+            # plain `cairn refresh` (--behaviours defaults off) silently deleted
+            # CONVAGENT's entire C2 evidence base from autobg.exe on 2026-07-16, three
+            # weeks after the report was written from it — leaving a report whose claims
+            # had no corpus support and an RE plan targeting strings the DB no longer had.
+            # Only overwrite when a fresh fetch actually returned something.
             with corpus.connect() as _conn:
                 _old = _conn.execute("SELECT raw_json FROM samples WHERE sha256 = ?", (sha256,)).fetchone()
             if _old:
@@ -464,3 +474,4 @@ def _with_date_clause(query: str, date_clause: str) -> str:
     if not cleaned:
         return query
     return f"({query}) AND {cleaned}"
+

@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import sqlite3
@@ -40,9 +41,31 @@ from cairn.graph import build_graph
 _CORPUS_PATH: Path | None = None
 _RULES_PATH    = PROJECT_ROOT / "config" / "yara_rules.yar"
 _FILTERS_PATH  = PROJECT_ROOT / "config" / "acquisition_filters.yaml"
-_LOGO_PATH     = PROJECT_ROOT / "config" / "logo.svg"
+_LOGO_PATH     = PROJECT_ROOT / "config" / "logo.png"
 _FAVICON_PATH  = PROJECT_ROOT / "config" / "favicon.png"
 _FAMILIES_DIR  = PROJECT_ROOT / "docs" / "families"
+_ANALYSIS_DIR  = PROJECT_ROOT / "docs" / "analysis"
+_CONFIRMED_DIR = PROJECT_ROOT / "docs" / "analysis" / "confirmed"
+_RETRACTED_DIR = PROJECT_ROOT / "docs" / "retracted"
+
+
+# ---------------------------------------------------------------------------
+# Retracted family filter
+# ---------------------------------------------------------------------------
+
+def _retracted_families() -> set[str]:
+    """Return set of family names that have been retracted and have no live published report."""
+    retracted = set()
+    if _RETRACTED_DIR.is_dir():
+        for p in _RETRACTED_DIR.glob("*.md"):
+            name = p.stem
+            # A family with a retracted report AND a live published report (e.g. LLMGATE)
+            # should still appear — only exclude if there's no live report anywhere
+            if not (_FAMILIES_DIR / f"{name}.md").exists() and \
+               not (_CONFIRMED_DIR / f"{name}.md").exists() and \
+               not (_ANALYSIS_DIR / f"{name}.md").exists():
+                retracted.add(name)
+    return retracted
 
 
 # ---------------------------------------------------------------------------
@@ -123,14 +146,24 @@ def build_explorer_graph(corpus_path: Path) -> dict[str, list[dict[str, Any]]]:
     nodes: dict[str, dict[str, Any]] = {n["id"]: n for n in base["nodes"]}
     edges: list[dict[str, Any]] = list(base["edges"])
 
+    retracted = _retracted_families()
+
+    # Canonical family aliases — variants documented under a single unified report.
+    family_aliases: dict[str, str] = {
+        "PROMPTSTEAL": "LAMEHUG",
+    }
+
     # Derive family per sample from T3 rule name (parse FAMILY from T3-FAMILY_*)
     sample_families: dict[str, str] = {}
     for edge in edges:
         if edge["type"] == "matched_rule":
-            rule = edge["target"]  # "rule:T3-FAMILY_..."
+            rule = edge["target"]  # "rule:T3-TWINSPIN_..."
             rule_name = rule.removeprefix("rule:")
             if rule_name.startswith("T3-") and "_" in rule_name:
                 family = rule_name[3:].split("_")[0]
+                family = family_aliases.get(family, family)
+                if family in retracted:
+                    continue
                 sha_node = edge["source"]
                 sample_families.setdefault(sha_node, family)
 
@@ -279,29 +312,29 @@ def _parse_yara_rules(text: str) -> list[dict[str, Any]]:
 
 ARCHETYPE_MAP: dict[str, list[str]] = {
     "A0":  ["ACELOADER", "VOZDYHAN", "XENORAT", "LUNAV2"],
-    "A1":  ["PROMPTFLUX", "PROMPTLOCK", "HONESTCUE"],
-    "A3":  ["FRUITSHELL", "PLOTSAFE", "HOLLOWCLAD", "MANTLEMAZE", "ROZESHELL", "GUARDBREAKER"],
+    "A1":  ["PROMPTFLUX", "PROMPTLOCK", "HONESTCUE", "CSKETCH"],
+    "A3":  ["FRUITSHELL", "PLOTSAFE", "HOLLOWCLAD", "MANTLEMAZE", "ROZESHELL", "GUARDBREAKER", "TEAMPCP"],
     "A4":  ["CLOSEDQUORUM", "WURM"],
     "A5":  ["TEAMPCP"],
     "A6":  ["PROMPTSTEAL", "QUIETVAULT", "KEYHARVEST", "ZER0TOOLS"],
-    "A7":  ["PANDORA", "TWINSPIN", "WEIBOSPIN", "QUARK", "SPECTRAL", "NEPTUNE", "LAMEHUG", "WURM"],
+    "A7":  ["PANDORA", "TWINSPIN", "WEIBOSPIN", "QUARK", "SPECTRAL", "NEPTUNE", "LAMEHUG", "WURM", "C2AGENT", "VOLTA", "ZFLAG", "NIKC2"],
     "A8":  ["QUIETVAULT"],
     "A9":  ["WURM"],
     "A10": ["LLMGATE"],
-    "A11": ["OFRADR"],
+    "A11": ["OFRADR", "HCALLS", "VIBEINTERVIEW", "XEXAMAI"],
 }
 
 ARCHETYPE_NAMES: dict[str, str] = {
     "A0": "No AI Content",
-    "A1": "AI-Themed Lure",
-    "A3": "AI-Powered Payload",
-    "A4": "AI C2 Channel",
-    "A5": "Backdoored AI Tool",
-    "A6": "AI Credential Theft",
-    "A7": "LLM API Abuse",
-    "A8": "AI Supply Chain",
-    "A9": "AI Worm / Self-Propagation",
-    "A10": "Weaponized AI Platform",
+    "A1": "LLM-Directed Payload Generation",
+    "A3": "AI-Analysis Evasion",
+    "A4": "LLM-Tasked C2",
+    "A5": "LLM Infrastructure Supply Chain Attack",
+    "A6": "AI Credential Harvester",
+    "A7": "LLM-Augmented Offensive Tool",
+    "A8": "Malicious AI SDK / Package",
+    "A9": "LLM-Assisted Worm",
+    "A10": "AI-Domain Decoy Traffic",
     "A11": "Agentic AI Abuse Tool",
 }
 
@@ -312,9 +345,38 @@ _T2_ARCHETYPE_SIGNAL: dict[str, list[str]] = {
     "T2-Telegram_LLM_C2": ["A4", "A7"],
     "T2-Local_Inference_Deploy": ["A7"],
     "T2-Local_Inference_Persistence": ["A7"],
+    "T2-MCP_Client_Endpoint_PE": ["A7"],
 }
 
-GRAY_FAMILIES: set[str] = {"TWINSPIN", "WEIBOSPIN", "QUARK", "NEPTUNE", "OFRADR"}
+GRAY_FAMILIES: set[str] = {"TWINSPIN", "WEIBOSPIN", "QUARK", "NEPTUNE", "OFRADR", "HCALLS", "VIBEINTERVIEW", "XEXAMAI", "ZFLAG"}
+
+ARCHETYPE_COLORS: dict[str, str] = {
+    "A0": "#5a6070", "A1": "#38bdf8", "A3": "#ef5a5a", "A4": "#c084fc",
+    "A5": "#f59e0b", "A6": "#22d3ee", "A7": "#4fef8e", "A8": "#f472b6",
+    "A9": "#fb923c", "A10": "#a78bfa", "A11": "#facc15",
+}
+
+# A7 sophistication ladder levels
+_A7_LEVELS = [
+    {"level": 1, "label": "Single Provider", "description": "One LLM provider — generates text, code, or commands; output consumed, not used to re-drive execution"},
+    {"level": 2, "label": "Multi-Provider", "description": "Two or more providers, or refusal-resilient fallback chain across models"},
+    {"level": 3, "label": "Command Dispatch", "description": "LLM selects tools or commands in a structured loop — results NOT returned to model"},
+    {"level": 4, "label": "Closed-Loop Agentic", "description": "Tool results returned to model after each step; LLM adapts and re-selects — operator sets goal, LLM executes end-to-end"},
+]
+
+_A7_FAMILY_DATA: dict[str, dict] = {
+    "PANDORA":  {"level": 1, "providers": ["OpenAI"], "key_custody": "Operator (hardcoded)", "lm_purpose": "Content generation (defacement)", "gray": False, "mode": "generative"},
+    "TWINSPIN": {"level": 2, "providers": ["DeepSeek", "MiniMax"], "key_custody": "User-supplied", "lm_purpose": "Caption rewriting + image gen", "gray": True, "mode": "generative"},
+    "WEIBOSPIN":{"level": 1, "providers": ["DeepSeek"], "key_custody": "User-supplied", "lm_purpose": "Comment generation", "gray": True, "mode": "generative"},
+    "QUARK":    {"level": 1, "providers": ["Gemini"], "key_custody": "Operator (hardcoded)", "lm_purpose": "NL command interface", "gray": True, "mode": "directive"},
+    "SPECTRAL": {"level": 3, "providers": ["Groq"], "key_custody": "Operator (hardcoded)", "lm_purpose": "Defense evasion command selection (blind 20-step loop)", "gray": False, "mode": "directive"},
+    "NEPTUNE":  {"level": 1, "providers": ["Ollama", "Anthropic", "Gemini", "DeepSeek"], "key_custody": "User-supplied", "lm_purpose": "Disjoint (support chatbot)", "gray": True, "mode": "generative"},
+    "LAMEHUG":  {"level": 1, "providers": ["HuggingFace/Hyperbolic"], "key_custody": "Stolen credentials", "lm_purpose": "Recon command generation", "gray": False, "mode": "generative"},
+    "WURM":     {"level": 1, "providers": ["OpenAI"], "key_custody": "None (staged)", "lm_purpose": "C2 code generation (staged)", "gray": False, "mode": "generative"},
+    "VOLTA":    {"level": 2, "providers": ["OpenRouter (claude-opus-4.6 / kimi-k2 / gemini-2.5-flash)"], "key_custody": "Operator (hardcoded)", "lm_purpose": "Victim profiling / monetization-ranked dossier", "gray": False, "mode": "generative"},
+    "ZFLAG":    {"level": 3, "providers": ["Ollama", "OpenAI", "Anthropic", "Gemini", "OpenRouter"], "key_custody": "User-pasted (session only)", "lm_purpose": "NL → JSON action dispatch (Roblox memory injector)", "gray": True, "mode": "directive"},
+    "C2AGENT":  {"level": 4, "providers": ["Proxied (agent.x90.dev)"], "key_custody": "Operator (server-side)", "lm_purpose": "Autonomous engagement execution (40-step closed loop)", "gray": False, "mode": "directive"},
+}
 
 # Reverse lookup: family → archetype(s)
 _FAMILY_ARCHETYPES: dict[str, list[str]] = {}
@@ -380,18 +442,57 @@ def _query_analytics(db: Path) -> dict[str, Any]:
             })
         result["archetype_distribution"] = {"archetypes": archetypes}
 
-        # 3. Corpus timeline
-        months = []
+        # 3. Corpus timeline — keyed to collected_at (when CAIRN pulled the sample),
+        # not first_seen (when the malware first appeared on VT). first_seen can predate
+        # the project by years and produces a misleading 2008–2026 x-axis.
+        month_data: dict[str, dict] = {}
         for row in conn.execute("""
-            SELECT SUBSTR(first_seen, 1, 7) AS month,
+            SELECT SUBSTR(collected_at, 1, 7) AS month,
                    COUNT(*) AS total,
-                   SUM(CASE WHEN sha256 IN (SELECT DISTINCT sample_sha256 FROM rule_matches WHERE tier='T3') THEN 1 ELSE 0 END) AS attributed,
                    SUM(CASE WHEN sha256 IN (SELECT DISTINCT sample_sha256 FROM rule_matches WHERE tier='T2') THEN 1 ELSE 0 END) AS t2_hits
-            FROM samples WHERE first_seen IS NOT NULL AND SUBSTR(first_seen, 1, 7) >= '2020-01'
+            FROM samples WHERE collected_at IS NOT NULL
             GROUP BY month ORDER BY month
         """).fetchall():
-            months.append({"month": row["month"], "total": row["total"],
-                           "attributed": row["attributed"], "t2_hits": row["t2_hits"]})
+            month_data[row["month"]] = {"month": row["month"], "total": row["total"],
+                                        "t2_hits": row["t2_hits"], "attributed": 0}
+
+        # Cumulative T3 family attribution: count each family once (deduplicated by name
+        # prefix — e.g. ACELOADER's three rules collapse to one family), at the month of
+        # its earliest collected sample. Apply the same aliases as the graph builder so
+        # that alias targets (e.g. PROMPTSTEAL→LAMEHUG) don't inflate the count.
+        _FAMILY_ALIASES: dict[str, str] = {"PROMPTSTEAL": "LAMEHUG"}
+        seen_families: set[str] = set()
+        families_by_month: dict[str, int] = {}
+        for row in conn.execute("""
+            SELECT SUBSTR(rm.rule_name, 4,
+                          INSTR(SUBSTR(rm.rule_name, 4), '_') - 1) AS family,
+                   MIN(SUBSTR(s.collected_at, 1, 7)) AS first_month
+            FROM rule_matches rm
+            JOIN samples s ON rm.sample_sha256 = s.sha256
+            WHERE rm.tier = 'T3' AND s.collected_at IS NOT NULL
+            GROUP BY family
+        """).fetchall():
+            m = row["first_month"]
+            canonical = _FAMILY_ALIASES.get(row["family"], row["family"])
+            if m and canonical not in seen_families:
+                seen_families.add(canonical)
+                families_by_month[m] = families_by_month.get(m, 0) + 1
+
+        cumulative_total = 0
+        cumulative_t2 = 0
+        cumulative_families = 0
+        months = []
+        for month in sorted(month_data):
+            cumulative_total += month_data[month]["total"]
+            cumulative_t2 += month_data[month]["t2_hits"]
+            cumulative_families += families_by_month.get(month, 0)
+            months.append({
+                "month": month,
+                "total": cumulative_total,
+                "t2_hits": cumulative_t2,
+                "attributed": cumulative_families,
+            })
+
         result["corpus_timeline"] = {"months": months}
 
         # 4. Rule yield
@@ -518,29 +619,49 @@ def _query_analytics(db: Path) -> dict[str, Any]:
             })
         result["sample_scatter"] = {"samples": scatter_rows}
 
-    # Family report status is filesystem-backed in this project.
-    published = {p.stem for p in _FAMILIES_DIR.glob("*.md") if p.name != "A3_Trends.md"}
+    # Filesystem scan for report status
+    published: set[str] = set()
+    if _FAMILIES_DIR.is_dir():
+        published = {f.replace('.md', '') for f in os.listdir(_FAMILIES_DIR) if f.endswith('.md') and f != 'A3_Trends.md'}
     confirmed: set[str] = set()
+    if _CONFIRMED_DIR.is_dir():
+        confirmed = {f.replace('.md', '') for f in os.listdir(_CONFIRMED_DIR) if f.endswith('.md')}
     pending_analysis: set[str] = set()
-    retracted: set[str] = set()
+    if _ANALYSIS_DIR.is_dir():
+        pending_analysis = {f.replace('.md', '') for f in os.listdir(_ANALYSIS_DIR) if f.endswith('.md')} - confirmed
+    retracted = _retracted_families()
 
     all_families = published | confirmed | pending_analysis | retracted
 
+    # Get first_seen of the earliest-registered seed per family.
+    # Uses the seed with the earliest created_at (CAIRN registration date) — this is the
+    # seed that drove the original family confirmation. Avoids anchoring on pre-AI ancestor
+    # variants added later as historical context (e.g. WEIBOSPIN v5 from 2021, registered
+    # after the AI-bearing v6 seed).
     family_earliest: dict[str, str] = {}
-    with sqlite3.connect(db) as conn2:
-        conn2.row_factory = sqlite3.Row
-        for row in conn2.execute(
-            "SELECT ks.family_name, MIN(s.first_seen) AS earliest "
-            "FROM known_seeds ks JOIN samples s ON ks.sha256 = s.sha256 "
-            "WHERE s.first_seen IS NOT NULL GROUP BY ks.family_name"
-        ).fetchall():
+    with sqlite3.connect(db) as conn:
+        conn.row_factory = sqlite3.Row
+        for row in conn.execute("""
+            SELECT sub.family_name, s.first_seen AS earliest
+            FROM (
+                SELECT family_name, sha256, MIN(created_at) AS earliest_created
+                FROM known_seeds GROUP BY family_name
+            ) sub
+            JOIN samples s ON sub.sha256 = s.sha256
+            WHERE s.first_seen IS NOT NULL
+        """).fetchall():
             family_earliest[row["family_name"]] = row["earliest"]
 
     families_list = []
     for name in sorted(all_families):
-        status = ("published" if name in published else
-                  "confirmed" if name in confirmed else
-                  "pending_re" if name in pending_analysis else "retracted")
+        if name in retracted:
+            status = "retracted"
+        elif name in published:
+            status = "published"
+        elif name in confirmed:
+            status = "confirmed"
+        else:
+            status = "pending_re"
         archs = _FAMILY_ARCHETYPES.get(name, [])
         families_list.append({
             "name": name,
@@ -564,8 +685,171 @@ def _query_analytics(db: Path) -> dict[str, Any]:
     return result
 
 
-# ---------------------------------------------------------------------------
+def _query_frontier(db: Path) -> dict[str, Any]:
+    """Frontier progression analytics — archetype density, velocity, provider diversity, A7 ladder."""
+    result: dict[str, Any] = {}
 
+    with sqlite3.connect(db) as conn:
+        conn.row_factory = sqlite3.Row
+
+        # 1. Archetype density over time — family first-confirmed dates by archetype
+        # Use first_seen of the earliest-registered seed (by CAIRN created_at) as proxy
+        # for first-confirmed. Avoids anchoring on pre-AI ancestor variants added as
+        # historical context (e.g. WEIBOSPIN v5 from 2021).
+        family_dates: dict[str, str | None] = {}
+        for row in conn.execute("""
+            SELECT sub.family_name, s.first_seen AS earliest
+            FROM (
+                SELECT family_name, sha256, MIN(created_at) AS earliest_created
+                FROM known_seeds GROUP BY family_name
+            ) sub
+            JOIN samples s ON sub.sha256 = s.sha256
+            WHERE s.first_seen IS NOT NULL
+        """):
+            family_dates[row["family_name"]] = row["earliest"]
+
+        density_archetypes = []
+        for aid in sorted(ARCHETYPE_MAP.keys(), key=lambda a: int(a[1:])):
+            families = []
+            for fam in ARCHETYPE_MAP.get(aid, []):
+                fc = family_dates.get(fam)
+                if fc:
+                    families.append({"name": fam, "first_confirmed": fc[:10]})
+            density_archetypes.append({
+                "id": aid,
+                "color": ARCHETYPE_COLORS.get(aid, "#5a6070"),
+                "families": sorted(families, key=lambda f: f["first_confirmed"]),
+            })
+        result["archetype_density"] = {"archetypes": density_archetypes}
+
+        # 2. Variant velocity — cumulative sample count per archetype over time
+        # Get all months
+        months_rows = conn.execute("""
+            SELECT DISTINCT SUBSTR(first_seen, 1, 7) AS month
+            FROM samples WHERE first_seen IS NOT NULL
+            ORDER BY month
+        """).fetchall()
+        months = [r["month"] for r in months_rows]
+
+        # Build family→archetype lookup
+        fam_to_arch: dict[str, str] = {}
+        for aid, fams in ARCHETYPE_MAP.items():
+            for f in fams:
+                if f not in fam_to_arch:  # first archetype wins for multi-assigned
+                    fam_to_arch[f] = aid
+
+        # Get per-month sample counts by archetype (via T3 seeds)
+        velocity_data: dict[str, list[int]] = {aid: [0] * len(months) for aid in sorted(ARCHETYPE_MAP.keys(), key=lambda a: int(a[1:]))}
+        for row in conn.execute("""
+            SELECT ks.family_name, SUBSTR(s.first_seen, 1, 7) AS month, COUNT(*) AS cnt
+            FROM known_seeds ks
+            JOIN samples s ON ks.sha256 = s.sha256
+            WHERE s.first_seen IS NOT NULL
+            GROUP BY ks.family_name, month
+        """):
+            aid = fam_to_arch.get(row["family_name"])
+            if aid and row["month"] in months:
+                idx = months.index(row["month"])
+                velocity_data[aid][idx] += row["cnt"]
+
+        # Also count T3 rule matches (not just seeds) for broader signal
+        for row in conn.execute("""
+            SELECT rm.rule_name, SUBSTR(s.first_seen, 1, 7) AS month, COUNT(DISTINCT rm.sample_sha256) AS cnt
+            FROM rule_matches rm
+            JOIN samples s ON rm.sample_sha256 = s.sha256
+            WHERE rm.tier = 'T3' AND s.first_seen IS NOT NULL
+            GROUP BY rm.rule_name, month
+        """):
+            # Map rule to archetype via family
+            rule_name = row["rule_name"]
+            # Extract family from rule name: T3-FAMILY_Description
+            parts = rule_name.replace("T3-", "").split("_", 1)
+            fam = parts[0] if parts else ""
+            aid = fam_to_arch.get(fam)
+            if aid and row["month"] in months:
+                idx = months.index(row["month"])
+                # Use max of seed count and rule count to avoid double-counting
+                velocity_data[aid][idx] = max(velocity_data[aid][idx], row["cnt"])
+
+        # Trim leading zero months — corpus contains old samples with no AI hits
+        first_hit = next((i for i, m in enumerate(months) if any(velocity_data[aid][i] > 0 for aid in velocity_data)), 0)
+        if first_hit > 0:
+            months = months[first_hit:]
+            for aid in velocity_data:
+                velocity_data[aid] = velocity_data[aid][first_hit:]
+
+        # Convert to cumulative
+        vel_archetypes = []
+        for aid in sorted(ARCHETYPE_MAP.keys(), key=lambda a: int(a[1:])):
+            counts = velocity_data[aid]
+            cumulative = []
+            total = 0
+            for c in counts:
+                total += c
+                cumulative.append(total)
+            if total > 0:  # Only include archetypes with data
+                vel_archetypes.append({
+                    "id": aid,
+                    "color": ARCHETYPE_COLORS.get(aid, "#5a6070"),
+                    "counts": cumulative,
+                })
+        result["variant_velocity"] = {"months": months, "archetypes": vel_archetypes}
+
+        # 3. Provider diversity — provider usage per archetype
+        # Derive from provider_references stored in raw_json for T3-matched samples
+        all_providers: set[str] = set()
+        arch_providers: dict[str, dict[str, int]] = {aid: {} for aid in ARCHETYPE_MAP}
+
+        for row in conn.execute("""
+            SELECT rm.rule_name, s.raw_json
+            FROM rule_matches rm
+            JOIN samples s ON rm.sample_sha256 = s.sha256
+            WHERE rm.tier = 'T3'
+        """):
+            raw = json.loads(row["raw_json"]) if row["raw_json"] else {}
+            providers = (raw.get("cairn") or {}).get("provider_references", [])
+            rule_name = row["rule_name"]
+            parts = rule_name.replace("T3-", "").split("_", 1)
+            fam = parts[0] if parts else ""
+            aid = fam_to_arch.get(fam)
+            if aid:
+                for p in providers:
+                    all_providers.add(p)
+                    arch_providers[aid][p] = arch_providers[aid].get(p, 0) + 1
+
+        sorted_providers = sorted(all_providers)
+        prov_archetypes = []
+        for aid in sorted(ARCHETYPE_MAP.keys(), key=lambda a: int(a[1:])):
+            counts = [arch_providers[aid].get(p, 0) for p in sorted_providers]
+            if sum(counts) > 0:
+                prov_archetypes.append({
+                    "id": aid,
+                    "color": ARCHETYPE_COLORS.get(aid, "#5a6070"),
+                    "counts": counts,
+                })
+        result["provider_diversity"] = {"providers": sorted_providers, "archetypes": prov_archetypes}
+
+        # 4. A7 sophistication ladder
+        a7_families = []
+        for fam, data in _A7_FAMILY_DATA.items():
+            a7_families.append({
+                "name": fam,
+                "color": ARCHETYPE_COLORS.get("A7", "#4fef8e"),
+                "level": data["level"],
+                "providers": ", ".join(data["providers"]),
+                "key_custody": data["key_custody"],
+                "lm_purpose": data["lm_purpose"],
+                "gray": data["gray"],
+                "mode": data["mode"],
+            })
+        # Sort: directive before generative at same level, then level desc, then name
+        a7_families.sort(key=lambda f: (-f["level"], f["mode"] == "generative", f["name"]))
+        result["a7_ladder"] = {"levels": _A7_LEVELS, "families": a7_families}
+
+    return result
+
+
+# ---------------------------------------------------------------------------
 # HTTP request handler
 # ---------------------------------------------------------------------------
 
@@ -586,7 +870,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         if path == "/":
             self._serve_html()
-        elif path == "/logo.svg":
+        elif path in ("/logo.svg", "/logo.png"):
             self._serve_logo()
         elif path == "/favicon.png":
             self._serve_favicon()
@@ -605,6 +889,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._serve_json(self._get_filters())
         elif path == "/api/analytics":
             self._serve_json(_query_analytics(_CORPUS_PATH or settings().database_path))
+        elif path == "/api/analytics/frontier":
+            self._serve_json(_query_frontier(_CORPUS_PATH or settings().database_path))
         elif path.startswith("/api/family/"):
             self._serve_family_report(path[len("/api/family/"):])
         else:
@@ -632,12 +918,16 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _serve_html(self) -> None:
         from cairn.explorer_ui import HTML
+        from cairn import __version__
         import hashlib
         # Cache-bust the logo URL so switching between project instances shows the right logo
         logo_hash = ""
         if _LOGO_PATH.exists():
             logo_hash = hashlib.md5(_LOGO_PATH.read_bytes()).hexdigest()[:8]
-        body = HTML.replace('/logo.svg"', f'/logo.svg?v={logo_hash}"').encode()
+        logo_ext = _LOGO_PATH.suffix  # .png or .svg
+        html = HTML.replace('/logo.svg"', f'/logo{logo_ext}?v={logo_hash}"')
+        html = html.replace('<!-- CAIRN_VERSION -->', f'v{__version__}')
+        body = html.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -652,6 +942,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not rows:
             self._serve_json([])
             return
+        retracted = _retracted_families()
         # Lightweight family lookup via T3 rule_matches
         with sqlite3.connect(db) as conn:
             conn.row_factory = sqlite3.Row
@@ -662,7 +953,9 @@ class _Handler(BaseHTTPRequestHandler):
                 sha = frow["sample_sha256"]
                 rn = frow["rule_name"]
                 if sha not in family_map and rn.startswith("T3-") and "_" in rn:
-                    family_map[sha] = rn[3:].split("_")[0]
+                    family = rn[3:].split("_")[0]
+                    if family not in retracted:
+                        family_map[sha] = family
         self._serve_json([{**r, "family": family_map.get(r["sha256"])} for r in rows])
 
     def _serve_logo(self) -> None:
@@ -671,7 +964,8 @@ class _Handler(BaseHTTPRequestHandler):
             return
         body = _LOGO_PATH.read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", "image/svg+xml")
+        ct = "image/png" if _LOGO_PATH.suffix == ".png" else "image/svg+xml"
+        self.send_header("Content-Type", ct)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
@@ -731,7 +1025,8 @@ class _Handler(BaseHTTPRequestHandler):
                            SELECT MAX(validated_at) FROM validation_results vr2
                            WHERE vr2.seed_sha256 = vr1.seed_sha256
                            AND vr2.rule_name = vr1.rule_name
-                       )"""
+                       )
+                       AND validation_status != 'not_tested'"""
                 ).fetchall():
                     rn, vstatus = vrow[0], vrow[1]
                     if rn not in seed_stats:
@@ -798,16 +1093,27 @@ class _Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r'[A-Z0-9_]+', family):
             self.send_error(400)
             return
-        md_path = _FAMILIES_DIR / f"{family}.md"
-        if not md_path.exists():
-            self._serve_json({"markdown": None, "exists": False})
-            return
-        self._serve_json({"markdown": md_path.read_text(encoding="utf-8"), "exists": True})
+        # Fallback chain: published → confirmed → analysis
+        for dir_path, tier in [
+            (_FAMILIES_DIR, "published"),
+            (_CONFIRMED_DIR, "confirmed"),
+            (_ANALYSIS_DIR, "analysis"),
+        ]:
+            md_path = dir_path / f"{family}.md"
+            if md_path.exists():
+                self._serve_json({
+                    "markdown": md_path.read_text(encoding="utf-8"),
+                    "exists": True,
+                    "tier": tier,
+                })
+                return
+        self._serve_json({"markdown": None, "exists": False})
 
     # ------------------------------------------------------------------
 
     def _query_samples(self) -> list[dict[str, Any]]:
         db = _CORPUS_PATH or settings().database_path
+        retracted = _retracted_families()
         with sqlite3.connect(db) as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute("""
@@ -829,8 +1135,10 @@ class _Handler(BaseHTTPRequestHandler):
             for rn in t3.split(","):
                 rn = rn.strip()
                 if rn.startswith("T3-") and "_" in rn:
-                    family = rn[3:].split("_")[0]
-                    break
+                    f = rn[3:].split("_")[0]
+                    if f not in retracted:
+                        family = f
+                        break
             d["family"] = family
             d["rule_names"] = [r.strip() for r in (d["rule_names"] or "").split(",") if r.strip()]
             result.append(d)
@@ -858,7 +1166,21 @@ class _Handler(BaseHTTPRequestHandler):
         d["names"] = attrs.get("names")
         d["embedded_urls"] = (rels.get("embedded_urls") or {}).get("data", [])
         d["provider_references"] = cairn_meta.get("provider_references", [])
+        d["telemetry"] = cairn_meta.get("telemetry")
         d["rule_matches"] = matches
+        # scan_text: reconstruct the full text the YARA engine runs against
+        try:
+            from cairn.vt import scan_text_from_vt_row
+            from cairn.models import VTRow
+            vt_row = VTRow(
+                object_id=sha256,
+                attributes=attrs,
+                relationships=rels,
+                raw=raw,
+            )
+            d["scan_text"] = scan_text_from_vt_row(vt_row)
+        except Exception:
+            d["scan_text"] = ""
         # raw_json kept in d for the raw viewer — it's a JSON string
         return d
 

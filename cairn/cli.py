@@ -217,7 +217,8 @@ def main() -> None:
         "--category",
         required=True,
         choices=["t1-only-high-det", "no-rules-high-det", "content-filter-no-rules",
-                 "seeds-missing-behaviours", "go-no-rules", "go-t1-only"],
+                 "seeds-missing-behaviours", "go-no-rules", "go-t1-only",
+                 "t3-no-behaviours"],
         help="Which triage-gap category to refresh",
     )
     refresh_batch_p.add_argument("--limit", type=int, default=50, help="Max samples to refresh (default 50)")
@@ -280,6 +281,12 @@ def main() -> None:
         )
     elif args.command == "seed-fruitshell":
         _print_json(add_fruitshell_seed(args.sha256, notes=args.notes))
+    elif args.command == "audit-provenance":
+        corpus = Corpus(settings().database_path)
+        payload = corpus.audit_provenance(load_rules_text(), min_tier=args.min_tier)
+        if args.summary_only:
+            payload.pop("findings", None)
+        _print_json(payload)
     elif args.command == "validate-seeds":
         _print_json(run_seed_validation())
     elif args.command == "rescan":
@@ -324,12 +331,6 @@ def main() -> None:
             _print_threads(threads)
     elif args.command == "fetch-submitters":
         _print_json(asyncio.run(fetch_submitters(limit=args.limit, t3_only=args.t3_only)))
-    elif args.command == "audit-provenance":
-        corpus = Corpus(settings().database_path)
-        payload = corpus.audit_provenance(load_rules_text(), min_tier=args.min_tier)
-        if args.summary_only:
-            payload.pop("findings", None)
-        _print_json(payload)
     elif args.command == "triage-gap":
         corpus = Corpus(settings().database_path)
         _print_json(corpus.triage_gap())
@@ -337,6 +338,60 @@ def main() -> None:
         _cmd_refresh_batch(args)
     elif args.command == "sync-promptintel":
         _cmd_sync_promptintel(args)
+
+
+def _cmd_telemetry(args: argparse.Namespace) -> None:
+    if args.corpus:
+        corpus = Corpus(settings().database_path)
+        with corpus.connect() as conn:
+            rows = conn.execute("SELECT sha256, raw_json FROM samples").fetchall()
+        results = []
+        for row in rows:
+            raw = json.loads(row["raw_json"] or "{}")
+            tel = (raw.get("cairn") or {}).get("telemetry")
+            if tel:
+                results.append({"sha256": row["sha256"], "telemetry": tel})
+        _print_json({"total_with_telemetry": len(results), "samples": results})
+        return
+
+    if not args.sha256:
+        _print_json({"error": "Provide a SHA256 or use --corpus"})
+        return
+
+    sha256 = args.sha256.lower().strip()
+    corpus = Corpus(settings().database_path)
+
+    # Check if already stored
+    with corpus.connect() as conn:
+        row = conn.execute("SELECT raw_json FROM samples WHERE sha256 = ?", (sha256,)).fetchone()
+    if not row:
+        _print_json({"error": f"SHA256 not found in corpus: {sha256}"})
+        return
+
+    raw = json.loads(row["raw_json"] or "{}")
+    cached = (raw.get("cairn") or {}).get("telemetry")
+    if cached:
+        _print_json({"sha256": sha256, "source": "cached", "telemetry": cached})
+        return
+
+    # Fetch from VT
+    from cairn.vt import VirusTotalClient, VirusTotalError
+    app_settings = settings()
+    client = VirusTotalClient(
+        api_key=app_settings.vt_api_key,
+        rate_limit_per_minute=app_settings.rate_limit_per_minute,
+        daily_limit=app_settings.daily_limit,
+    )
+    telemetry = asyncio.run(client.lookup_telemetry(sha256))
+    if telemetry is None:
+        _print_json({"sha256": sha256, "telemetry": None, "message": "No telemetry available (404/403)"})
+        return
+
+    # Store it
+    raw.setdefault("cairn", {})["telemetry"] = telemetry
+    with corpus.connect() as conn:
+        conn.execute("UPDATE samples SET raw_json = ? WHERE sha256 = ?", (json.dumps(raw), sha256))
+    _print_json({"sha256": sha256, "source": "fetched", "telemetry": telemetry})
 
 
 def _cmd_embed(args: argparse.Namespace) -> None:
@@ -555,60 +610,6 @@ def _cmd_prune(args: argparse.Namespace) -> None:
         })
 
 
-def _cmd_telemetry(args: argparse.Namespace) -> None:
-    if args.corpus:
-        corpus = Corpus(settings().database_path)
-        with corpus.connect() as conn:
-            rows = conn.execute("SELECT sha256, raw_json FROM samples").fetchall()
-        results = []
-        for row in rows:
-            raw = json.loads(row["raw_json"] or "{}")
-            tel = (raw.get("cairn") or {}).get("telemetry")
-            if tel:
-                results.append({"sha256": row["sha256"], "telemetry": tel})
-        _print_json({"total_with_telemetry": len(results), "samples": results})
-        return
-
-    if not args.sha256:
-        _print_json({"error": "Provide a SHA256 or use --corpus"})
-        return
-
-    sha256 = args.sha256.lower().strip()
-    corpus = Corpus(settings().database_path)
-
-    # Check if already stored
-    with corpus.connect() as conn:
-        row = conn.execute("SELECT raw_json FROM samples WHERE sha256 = ?", (sha256,)).fetchone()
-    if not row:
-        _print_json({"error": f"SHA256 not found in corpus: {sha256}"})
-        return
-
-    raw = json.loads(row["raw_json"] or "{}")
-    cached = (raw.get("cairn") or {}).get("telemetry")
-    if cached:
-        _print_json({"sha256": sha256, "source": "cached", "telemetry": cached})
-        return
-
-    # Fetch from VT
-    from cairn.vt import VirusTotalClient, VirusTotalError
-    app_settings = settings()
-    client = VirusTotalClient(
-        api_key=app_settings.vt_api_key,
-        rate_limit_per_minute=app_settings.rate_limit_per_minute,
-        daily_limit=app_settings.daily_limit,
-    )
-    telemetry = asyncio.run(client.lookup_telemetry(sha256))
-    if telemetry is None:
-        _print_json({"sha256": sha256, "telemetry": None, "message": "No telemetry available (404/403)"})
-        return
-
-    # Store it
-    raw.setdefault("cairn", {})["telemetry"] = telemetry
-    with corpus.connect() as conn:
-        conn.execute("UPDATE samples SET raw_json = ? WHERE sha256 = ?", (json.dumps(raw), sha256))
-    _print_json({"sha256": sha256, "source": "fetched", "telemetry": telemetry})
-
-
 def _cmd_refresh_batch(args: argparse.Namespace) -> None:
     """Refresh a targeted batch of samples identified by triage-gap category."""
     import sys
@@ -686,6 +687,21 @@ def _cmd_refresh_batch(args: argparse.Namespace) -> None:
                       SELECT 1 FROM rule_matches rm2
                       WHERE rm2.sample_sha256 = s.sha256 AND rm2.tier IN ('T2', 'T3')
                   )
+                ORDER BY s.detections DESC
+                LIMIT ?
+            """, (args.limit,)).fetchall()
+        elif args.category == "t3-no-behaviours":
+            # T3-matching samples with no behaviours data loaded.
+            # These are the highest-confidence candidates for a silent T2 miss: a
+            # confirmed-family-pattern hit where provider API URLs may be stack-string
+            # encrypted (invisible statically) but present in sandbox dns_hostnames.
+            rows = conn.execute("""
+                SELECT DISTINCT s.sha256
+                FROM samples s
+                INNER JOIN rule_matches rm ON s.sha256 = rm.sample_sha256
+                WHERE rm.tier = 'T3'
+                  AND (json_extract(s.raw_json, '$.behaviours') IS NULL
+                       OR json_extract(s.raw_json, '$.behaviours') = '{}')
                 ORDER BY s.detections DESC
                 LIMIT ?
             """, (args.limit,)).fetchall()

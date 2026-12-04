@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cisco-cairn"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cognitive Artifact Intelligence Research Network — metadata-only AI-malware research toolkit"
 readme = "README.md"
 license = {text = "MIT"}

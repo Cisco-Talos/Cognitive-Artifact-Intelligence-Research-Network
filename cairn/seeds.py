@@ -194,3 +194,4 @@ def _validation_status(expected_result: str, observed_match: bool) -> str:
     if expected_result == "should_not_match":
         return "fail" if observed_match else "pass"
     return "warning" if observed_match else "not_tested"
+

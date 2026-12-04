@@ -374,7 +374,7 @@ class Corpus:
         """Classify rule matches by evidence provenance — static file vs. sandbox memory.
 
         Answers "would this hit survive if memory_pattern_* evidence were removed?"
-        See cairn/provenance.py and docs/SOA.md lessons 14 and 16. No API calls.
+        See cairn/provenance.py and docs/SOTA.md lessons 14 and 16. No API calls.
         """
         from cairn.provenance import audit_corpus
 
