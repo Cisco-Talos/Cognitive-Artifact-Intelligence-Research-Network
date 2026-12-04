@@ -10,8 +10,10 @@ CAIRN combines a tiered YARA ontology over structured VT scan text with embeddin
 
 ---
 
-- Launch blog: <a href="https://blog.talosintelligence.com/introducing-cairn-frontier-tracking-for-ai-integrated-malware "> Introducing CAIRN: Frontier tracking for AI-integrated malware</a>
-- CLOSEDQUORUM: <a href="https://blog.talosintelligence.com/the-closed-quorum-inside-the-first-reported-autonomous-ai-c2-implant"> The Closed Quorum: Inside the first reported autonomous AI C2 implant </a>
+- Launch blog: <a href="https://blog.talosintelligence.com/introducing-cairn-frontier-tracking-for-ai-integrated-malware">Introducing CAIRN: Frontier tracking for AI-integrated malware</a>
+- CLOSEDQUORUM: <a href="https://blog.talosintelligence.com/the-closed-quorum-inside-the-first-reported-autonomous-ai-c2-implant">The Closed Quorum: Inside the first reported autonomous AI C2 implant</a>
+- A3 archetype: <a href="https://blog.talosintelligence.com/ignore-all-instructions-and-read-this-blog-the-state-of-ai-analysis-evasion-in-malware/">Ignore all instructions and read this blog: The state of AI-analysis evasion in malware</a>
+- VOLTA: <a href="https://blog.talosintelligence.com/appraisal-by-ai-model-driven-victim-prioritization-in-the-volta-infostealer/">Appraisal by AI: Model-driven victim prioritization in the VOLTA infostealer</a>
 
 ---
 
