@@ -1028,3 +1028,23 @@ rule T3-VOLTA_Autodoxer_Stealer_LLM_Target_Assessment
     condition:
         $dbg or ($udd and $headless)
 }
+
+rule T3-NEURALOVERRIDE_Python_RAT_Telegram_OpenRouter {
+    meta:
+        description = "NEURALOVERRIDE Python/PE RAT — autopilot_loop() fires every 300s LLM selects attacks via OpenRouter; evolve_bot() self-rewrites via LLM; Telegram C2; Ukrainian-language operator; anchors on submission name strings"
+        author = "Cisco Talos"
+        artifact_class = "rat"
+        artifact_type = "llm_autonomous_attack_planner"
+        tier = "T3"
+        confidence = "high"
+        family = "NEURALOVERRIDE"
+        archetypes = "A1+A4"
+        reference = "Unit 42 public reporting 2026-12-10; docs/families/NEURALOVERRIDE.md"
+
+    strings:
+        $name_camel = "NeuralOverride" nocase
+        $name_snake = "neural_override" nocase
+
+    condition:
+        any of them
+}

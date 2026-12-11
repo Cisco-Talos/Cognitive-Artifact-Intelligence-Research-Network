@@ -352,10 +352,10 @@ Each archetype represents a distinct way an adversary uses AI in the attack chai
 | ID | Archetype | Description | Published Families |
 |---|---|---|---|
 | A0 | **No AI Content** | Family discovered by CAIRN that carries no AI or LLM component; retained for campaign-level attribution with an AI-bearing family. | LUNAV2 |
-| A1 | **LLM-Directed Payload Generation** | Malware sends a hard-coded prompt to a hosted LLM at runtime to generate executable code, scripts, or encryption logic. | PROMPTLOCK, HONESTCUE, PROMPTFLUX |
+| A1 | **LLM-Directed Payload Generation** | Malware sends a hard-coded prompt to a hosted LLM at runtime to generate executable code, scripts, or encryption logic. | PROMPTLOCK, HONESTCUE, PROMPTFLUX, NEURALOVERRIDE |
 | A2 | **LLM API Routing / Proxying Backdoor** | A service silently routes LLM API traffic through the victim, exfiltrating keys and billing inference to the host. | — |
 | A3 | **AI-Analysis Evasion** | Malware embeds natural-language instructions addressed to AI analysis systems to suppress classification or redirect analyst attention. | FRUITSHELL, GUARDBREAKER |
-| A4 | **LLM-Tasked C2** | An implant uses a hosted LLM as a live tasking channel, receiving operator instructions or autonomous attack orchestration via model responses. | CLOSEDQUORUM |
+| A4 | **LLM-Tasked C2** | An implant uses a hosted LLM as a live tasking channel, receiving operator instructions or autonomous attack orchestration via model responses. | CLOSEDQUORUM, NEURALOVERRIDE |
 | A5 | **LLM Infrastructure Supply Chain** | The actor backdoors a component of the victim's LLM infrastructure layer (proxy, SDK, gateway) to harvest all provider API keys. | TEAMPCP |
 | A6 | **AI Credential Harvester** | Malware specifically targets LLM API keys, HuggingFace tokens, or AI service credentials belonging to the victim. | PROMPTSTEAL, QUIETVAULT, LAMEHUG |
 | A7 | **LLM-Augmented Offensive Tool** | A conventional offensive tool augments its workflow with an LLM API call for content generation, OSINT, or recon tasking. | LAMEHUG, PANDORA, VOLTA, WURM |
@@ -374,6 +374,7 @@ Individual technical reports for published families are in `docs/families/`. Add
 | FRUITSHELL | A3 | PowerShell | [FRUITSHELL.md](docs/families/FRUITSHELL.md) |
 | GUARDBREAKER | A3 | VBScript | [GUARDBREAKER.md](docs/families/GUARDBREAKER.md) |
 | CLOSEDQUORUM | A4 | Go | [CLOSEDQUORUM.md](docs/families/CLOSEDQUORUM.md) |
+| NEURALOVERRIDE | A1 + A4 | Python / PyInstaller | [NEURALOVERRIDE.md](docs/families/NEURALOVERRIDE.md) |
 | TEAMPCP | A5 | Python / npm | [TEAMPCP.md](docs/families/TEAMPCP.md) |
 | LAMEHUG | A6 / A7 | Python | [LAMEHUG.md](docs/families/LAMEHUG.md) |
 | PANDORA | A7 | Python | [PANDORA.md](docs/families/PANDORA.md) |
@@ -395,7 +396,7 @@ CAIRN/
 │
 ├── config/
 │   ├── acquisition_filters.yaml   27 named VT acquisition channels
-│   ├── yara_rules.yar             38 tiered cognitive artifact rules (T1/T2/T3)
+│   ├── yara_rules.yar             39 tiered cognitive artifact rules (T1/T2/T3)
 │   ├── exclusions.yaml            Corpus blocklist — hashes silently skipped on pull and removed by prune
 │   └── dead_end_hashes.txt        Cluster noise filter — known FP cluster members; suppressed by cluster-summary
 │
@@ -423,6 +424,7 @@ CAIRN/
 │       ├── FRUITSHELL.md       Family report — PowerShell reverse shell with AI-evasion (A3)
 │       ├── GUARDBREAKER.md     Family report — UAC-0099 VBS downloader with anti-AI guardrail trigger (A3)
 │       ├── CLOSEDQUORUM.md     Family report — Go autonomous AI agent (A4)
+│       ├── NEURALOVERRIDE.md   Family report — Python RAT with autonomous LLM attack planning and self-modification (A1+A4)
 │       ├── TEAMPCP.md          Family report — backdoored LiteLLM proxy (A5)
 │       ├── LAMEHUG.md          Family report — HuggingFace token abuser (A6/A7)
 │       ├── PANDORA.md          Family report — Python defacement/OSINT tool with OpenAI integration (A7)
